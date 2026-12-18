@@ -10,6 +10,7 @@ import { ensureCert, issue, newKey, pinOf } from "../cert.mjs";
 import { ensureSecrets, paths, readJson, readRun, updateRun } from "../data.mjs";
 import { SqliteKV } from "../kv.mjs";
 import { PAIR_BASE, pairLink, probeServe, runPair } from "../pair.mjs";
+import { cloudVendor, readDmi } from "../platform.mjs";
 import { qrMatrix } from "../qr.mjs";
 import { HOME, ifaces, tmpDir, unterminal } from "./util.mjs";
 
@@ -31,6 +32,9 @@ async function pair(p, opts = {}) {
   const link = (/https:\/\/www\.threeluckystars\.com\/pingaling\/pair#\S+/.exec(text) || [null])[0];
   return { code, lines, text, link };
 }
+// A cloud provider's VM never reads as home (platform.mjs siteOf goes by its firmware names), so the home notes
+// can't show there: GitHub's runners are Azure VMs. platform.test.mjs covers that rule with made-up names.
+const ON_CLOUD = cloudVendor(readDmi()) ? "this machine is a cloud provider's VM, which never reads as home" : false;
 const params = (link) => [...new URLSearchParams(new URL(link).hash.slice(1))];
 
 test("the link carries only v, k, c and the tailnet addresses", async () => {
@@ -62,10 +66,10 @@ test("the printed QR is the link", async () => {
   for (let y = 0; y < m.length; y++) assert.deepEqual(rows[y + 2].slice(2, 2 + m.length), m[y]);
 });
 
-test("a home watcher says it stops with the power or internet and can't judge outside reachability", async () => {
-  const home = await pair(started());
+test("a home watcher says it stops with the power or internet and can't judge outside reachability", { skip: ON_CLOUD }, async () => {
+  const home = await pair(started(), { inside: false });
   assert.match(home.text, /At home, it stops when your power or internet does, and it can't tell\n {2}whether your server answers from outside your home\./);
-  const cloud = await pair(started(), { ifaces: () => ifaces({ eth0: ["203.0.114.9"], tailscale0: ["100.64.0.7"] }) });
+  const cloud = await pair(started(), { inside: false, ifaces: () => ifaces({ eth0: ["203.0.114.9"], tailscale0: ["100.64.0.7"] }) });
   assert.doesNotMatch(cloud.text, /At home/);
 });
 
@@ -223,7 +227,7 @@ test("behind Tailscale Serve: --addr isn't taken", async () => {
   assert.match(r.text, /doesn't take --addr/);
 });
 
-test("inside a container, home is a guess, so the note says if", async () => {
+test("inside a container, home is a guess, so the note says if", { skip: ON_CLOUD }, async () => {
   const inside = await pair(started(), { inside: true });
   assert.match(inside.text, /If this computer is at home, the watcher stops when your power or internet\n {2}does, and it can't tell whether your server answers from outside your home\./);
   assert.doesNotMatch(inside.text, /^ {2}At home/m);

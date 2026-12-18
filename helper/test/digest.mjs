@@ -98,6 +98,9 @@ fs.mkdirSync(etc, { recursive: true });
 fs.mkdirSync(path.join(tmp, "state"), { recursive: true });
 fs.mkdirSync(path.join(tmp, "log"), { recursive: true });
 fs.mkdirSync(path.join(tmp, "work"), { recursive: true });
+// An empty made-up system (PINGALING_HELPER_SYS, as run.sh uses): the helper never reads this machine's own /proc,
+// which on Linux would start its memory counter.
+fs.mkdirSync(path.join(tmp, "sys"), { recursive: true });
 fs.writeFileSync(path.join(etc, "config"), `WATCHER='https://pingaling.example.workers.dev'\nNAME='test'\nEPSALT='${salt}'\nMETRICS='127.0.0.1:9090'\nLISTEN='127.0.0.1:8080'\nKIND='deb'\nCONTAINER=''\n`);
 fs.writeFileSync(path.join(tmp, "list.json"), JSON.stringify(list));
 fs.writeFileSync(path.join(tmp, "store.json"), JSON.stringify(store));
@@ -109,6 +112,7 @@ const out = execFileSync("/bin/bash", [SCRIPT, "--print"], {
     PINGALING_HELPER_ETC: etc, PINGALING_HELPER_STATE: path.join(tmp, "state"),
     STUB_DIR: path.join(tmp, "log"), STUB_LIST: path.join(tmp, "list.json"), STUB_STORE: path.join(tmp, "store.json"),
     STUB_TS_STATUS: "1",
+    PINGALING_HELPER_SYS: path.join(tmp, "sys"),
   },
 });
 const report = JSON.parse(out);

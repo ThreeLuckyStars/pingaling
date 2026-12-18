@@ -415,7 +415,7 @@ Every backup named above sits in `/var/backups/pingaling-helper/` (0700, root's 
 
 ```
 sudo pingaling-helper report      # build and send the report (what the timer runs)
-sudo pingaling-helper --print     # build and print it; sends nothing, changes nothing
+sudo pingaling-helper --print     # build and print it; sends nothing (1.3.25 may save its memory counter's starting point on this server)
 pingaling-helper status           # version, watcher, last send, timer
 pingaling-helper version          # pingaling-helper 1.3.25 · ThreeLuckyStars.com
 sudo pingaling-helper backup      # back headscale up now, as the nightly timer does

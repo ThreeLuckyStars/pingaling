@@ -24,7 +24,7 @@ flowchart LR
   watcher -- "sealed alerts" --> relay["relay<br/>(keeps nothing)"] --> apple["Apple push"] --> app
 ```
 
-## Why you can trust it
+## Check it yourself
 
 - **Tested on every push.** The badges above are the watcher's, the relay's and the helper's test suites, and
   ShellCheck over the helper.
@@ -34,8 +34,8 @@ flowchart LR
 - **You can see what runs as root.** The helper is the one piece with root on your server, and
   [What runs as root](helper/README.md#what-runs-as-root) lists every command it runs, every file it writes and
   every place it talks to. Nothing goes anywhere you didn't set up.
-- **Nothing else to trust.** No npm dependencies, releases signed with one published key and rebuildable from this
-  source, and every secret's home in [Who holds which secret](ARCHITECTURE.md#who-holds-which-secret). The full
+- **No dependencies, signed releases.** No npm packages, releases signed with one published key and rebuildable from
+  this source, and every secret's home in [Who holds which secret](ARCHITECTURE.md#who-holds-which-secret). The full
   model is in [SECURITY.md](SECURITY.md).
 
 ## What's in here
@@ -175,7 +175,7 @@ merged only with its contribution grant checked (AGPL-3.0, plus MIT to Three Luc
 
 ## Credits
 
-pingaling's own code is by Three Lucky Stars. It also carries the Michroma and Chakra Petch fonts (SIL Open Font
+pingaling's own code is by [ThreeLuckyStars.com](https://www.threeluckystars.com). It also carries the Michroma and Chakra Petch fonts (SIL Open Font
 License), a QR encoder adapted from Project Nayuki's library (MIT), and X4BNet's VPN network list (MIT, with IP data
 from IPLocate.io under CC BY-SA 4.0). Every credit, with its license, is in [NOTICE](NOTICE) and
 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).

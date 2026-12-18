@@ -140,7 +140,7 @@ Code: `runDaily`, `dailyPublic`, `checkExpiries`, `checkAccessPublic`, `monthlyR
 
 ## Quiet times
 
-- **Stay quiet (maintenance mode)**, `watcher/src/maint.js`: checks keep running and history stays honest, but
+- **Stay quiet (maintenance mode)**, `watcher/src/maint.js`: checks keep running and history stays accurate, but
   outage alerts stop (Server down, Still down, Back online, Admin down, Exit node offline, the site rows, check-ins,
   the daily a6 and the outage card). Other rows keep coming (New device, Keys or access changed, Update available,
   Key and certificate expiring). A window ends by itself.

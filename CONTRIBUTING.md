@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. pingaling is a small project with one maintainer, so here's how to help in a way that lands.
+How to report a problem or send a fix.
 
 ## Issues
 
@@ -20,8 +20,7 @@ Pull requests are welcome too. Small, focused fixes with a test have the best ch
 distro, a wrong number in an alert, a crash. For anything bigger, open an issue first so we can agree on the shape
 before you spend the time.
 
-The maintainers may close any pull request, or take its idea and write their own version of it. Either way, thanks:
-a good report or a clear patch is how most fixes start.
+The maintainers may close any pull request, or take its idea and write their own version of it.
 
 ### The contribution grant
 

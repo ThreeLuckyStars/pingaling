@@ -17,9 +17,9 @@ release signing. Problems in the iPhone app are welcome by the same address.
 **Supported versions:** the newest release of each part. The app keeps your watcher and your helper up to date,
 so fixes reach everyone through those updates.
 
-## How pingaling is built to be trusted
+## The security model
 
-This is the honest model: what each part can do, what it holds, and where the trust goes.
+What each part can do, what it holds, and where the trust goes.
 
 ### Your watcher
 

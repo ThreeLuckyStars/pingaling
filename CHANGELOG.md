@@ -90,3 +90,8 @@ Watcher 1.3.47, server helper 1.3.25.
 - The server's relays: which home relays your devices use, a relay map that names its bad line, your own relay,
   and Caddy's certificate renewals.
 - An exit node on your server is checked on a clock, and the server keeps a short timeline of what happened to it.
+
+**Known issue**
+
+- On Linux, `pingaling-helper --print` saves its memory counter's starting point (`oom.json` in the helper's
+  state folder) instead of changing nothing. It's never sent anywhere. The next helper fixes it.

@@ -14,7 +14,7 @@ import { after, before, test } from "node:test";
 import { pinOf } from "../cert.mjs";
 import { paths, readJson, readRun } from "../data.mjs";
 import { start } from "../launcher.mjs";
-import { allowedLocal } from "../platform.mjs";
+import { allowedLocal, cloudVendor, readDmi } from "../platform.mjs";
 import { runPair } from "../pair.mjs";
 import { BODY_MAX, TooLarge, createServer, logPath, toRequest } from "../server.mjs";
 import { BUNDLE, HOME, NODE_DIR, freePort, ifaces, quietLog, request, tmpDir } from "./util.mjs";
@@ -66,7 +66,9 @@ test("first start, hello over HTTPS with the pin pair prints, and pairing a devi
     assert.equal(hello.json.host, "docker");
     assert.equal(hello.json.install, "app");
     assert.equal(hello.json.image, "1.0.0");
-    assert.equal(hello.json.site, "home");
+    // Home, unless this test runs on a cloud provider's VM, as GitHub's runners are (Azure): the launcher reads the
+    // machine's own firmware names (platform.mjs siteOf), and platform.test.mjs covers both with made-up ones.
+    assert.equal(hello.json.site, cloudVendor(readDmi()) ? "cloud" : "home");
     assert.equal(hello.json.id, s.watcherId);
     assert.deepEqual(hello.json.addresses, q.getAll("u"), "the app's address list is the QR's: tailnet only");
     assert.equal(hello.json.capabilities.update, "none", "no push updates until the image takes them");
