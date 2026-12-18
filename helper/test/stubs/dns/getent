@@ -1,0 +1,16 @@
+#!/bin/bash
+# Test stand-in for getent, only where a test names it (PINGALING_HELPER_GETENT): the boot trap's One-tap asks
+# `getent hosts <the watcher's name>` after Tailscale lets go of DNS. STUB_GETENT_FAIL=1: nothing resolves.
+# STUB_GETENT_TAILNET=<.suffix>: names under it are tailnet (MagicDNS) names, answered 100.64.0.7 only while Tailscale
+# here takes the tailnet's DNS (the tailscale stub's STUB_DIR/ts.corpdns not "false").
+printf '%s\n' "$*" >> "${STUB_DIR:?}/getent.argv"
+[ "${STUB_GETENT_FAIL:-}" != 1 ] || exit 2
+# `ahostsv4 <name>` (the exits' look and Restart exit, for curl --resolve) answers as getent does, the address first.
+case "${1:-}" in hosts | ahostsv4) [ -n "${2:-}" ] || exit 1 ;; *) exit 1 ;; esac
+if [ -n "${STUB_GETENT_TAILNET:-}" ]; then
+  case "$2" in
+    *"$STUB_GETENT_TAILNET") [ "$(cat "$STUB_DIR/ts.corpdns" 2>/dev/null)" != false ] || exit 2
+      printf '100.64.0.7      %s\n' "$2"; exit 0 ;;
+  esac
+fi
+printf '203.0.113.20    %s\n' "$2"

@@ -1,0 +1,129 @@
+#!/bin/bash
+# Test stand-in for docker with Docker Compose (Update image, the helper after 1.3.17), on PATH only in its tests
+# (test/run.sh IMP). Its containers and images live in STUB_DIR/im, from:
+#   STUB_IM_CTRS   a file, one container a line: name|compose project|service|image reference|image id|state|exit code
+#                  (a project of "-": started with docker run, no compose labels)
+#   STUB_IM_REG    a file, one "reference id" a line: what a pull of that reference gets (else: manifest unknown)
+#   STUB_IM_DIR    the compose folder; STUB_IM_FILES its files (comma-separated); STUB_IM_ENVF its env files
+#   STUB_IM_NOCOMPOSE=1  no compose plugin (`compose version` fails)
+#   STUB_IM_BUILT=1      the service is built here (`compose pull` skips it, as Compose does)
+#   STUB_IM_UP_FAIL      1: every `compose up` fails; once: only the first
+#   STUB_IM_CRASH_ID     an image id whose container stops right after it starts (exit code 1)
+#   STUB_IM_HEALTH       a running container's health check after an up: healthy, unhealthy, or none (the default)
+#   STUB_IM_V2NAMES=1    (1.3.24) Compose v2: an up recreates a container docker-compose v1 named (project_service_1)
+#                        as project-service-1
+# The images this machine has are its containers' own at first; a pull adds the registry's, a tag adds its reference.
+# Everything is logged in docker.argv; compose pulls and ups in imcompose.argv (the project and files too), tags in
+# imtag.argv.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/docker.argv"
+if [ -n "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}" ]; then echo "DOCKER_HOST=${DOCKER_HOST:-} DOCKER_CONTEXT=${DOCKER_CONTEXT:-}" >> "$STUB_DIR/docker.env"; fi
+D=$STUB_DIR/im
+mkdir -p "$D"
+if [ ! -e "$D/ctrs" ]; then
+  cp "${STUB_IM_CTRS:-/dev/null}" "$D/ctrs"
+  awk -F'|' '{ print $4 "|" $5 }' "$D/ctrs" > "$D/images"
+fi
+field() { awk -F'|' -v n="$1" -v k="$2" '$1 == n { print $k; exit }' "$D/ctrs"; }
+full() { case "${1##*/}" in *:* | *@*) printf '%s' "$1" ;; *) printf '%s:latest' "$1" ;; esac; }
+img_id() { awk -F'|' -v r="$(full "$1")" '{ x = $1; if (x !~ /[:@][^\/]*$/) x = x ":latest" } x == r { id = $2 } END { if (id != "") print id; else exit 1 }' "$D/images"; }
+set_ctr() {   # set_ctr <name> <id> <state> <exit>
+  awk -F'|' -v OFS='|' -v n="$1" -v i="$2" -v s="$3" -v x="$4" '$1 == n { $5 = i; $6 = s; $7 = x } { print }' "$D/ctrs" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs"
+}
+lb() { if [ -n "$1" ] && [ "$1" != - ]; then printf '%s' "$1"; else printf '<no value>'; fi; }
+if [ "${1:-}" = --context ]; then shift 2; fi
+case "${1:-}" in
+  --version) echo "Docker version 29.9.3, build 0a1b2c3" ;;
+  version) echo "29.9.3" ;;
+  info) echo "/var/lib/docker" ;;
+  logs) echo "2026-12-07T09:14:07Z ERROR [app] the new version wants a setting this one doesn't have" ;;
+  ps)
+    case "$*" in
+      *-aq*) awk -F'|' 'NF { print $1 }' "$D/ctrs" ;;
+      # (1.3.24) a service's containers by their compose labels (none here is a one-off), by name.
+      *'--filter label=com.docker.compose.service='*)
+        p='' s='' prev=''
+        for a in "$@"; do
+          if [ "$prev" = --filter ]; then
+            case "$a" in label=com.docker.compose.project=*) p=${a#label=com.docker.compose.project=} ;; label=com.docker.compose.service=*) s=${a#label=com.docker.compose.service=} ;; esac
+          fi
+          prev=$a
+        done
+        awk -F'|' -v p="$p" -v s="$s" '$2 == p && $3 == s { print $1 }' "$D/ctrs" ;;
+      *'--filter label=com.docker.compose.project='*)
+        p=''; prev=''
+        for a in "$@"; do [ "$prev" != --filter ] || p=${a#label=com.docker.compose.project=}; prev=$a; done
+        awk -F'|' -v p="$p" '$2 == p { print $4 }' "$D/ctrs" ;;
+      *) awk -F'|' '$6 == "running" { print $1 }' "$D/ctrs" ;;
+    esac ;;
+  tag)
+    printf '%s %s\n' "$2" "$3" >> "$STUB_DIR/imtag.argv"
+    case "$2" in sha256:*) id=$2 ;; *) id=$(img_id "$2") || { echo "Error: No such image: $2" >&2; exit 1; } ;; esac
+    printf '%s|%s\n' "$(full "$3")" "$id" >> "$D/images" ;;
+  image)
+    [ "${2:-}" = inspect ] || exit 1
+    r=${!#}
+    img_id "$r" || { echo "Error: No such image: $r" >&2; exit 1; } ;;
+  inspect)
+    fmt='' prev=''
+    for a in "$@"; do [ "$prev" != --format ] || fmt=$a; prev=$a; done
+    shift
+    while [ $# -gt 0 ]; do case "$1" in --type | --format | -f) shift 2 ;; *) break ;; esac; done
+    for n in "$@"; do
+      [ -n "$(field "$n" 1)" ] || { echo "Error: No such object: $n" >&2; exit 1; }
+      p=$(field "$n" 2) svc=$(field "$n" 3) ref=$(field "$n" 4) id=$(field "$n" 5) st=$(field "$n" 6) x=$(field "$n" 7)
+      [ "$p" != - ] || svc=-
+      h=''
+      if [ "$st" = running ] && [ -e "$D/up.$n" ]; then h=${STUB_IM_HEALTH:-none}; [ "$h" != none ] || h=''; fi
+      case "$fmt" in
+        ctr:*) echo "ctr:$st:$x:0:$h" ;;
+        *environment_file*)
+          dir=$STUB_IM_DIR files=$STUB_IM_FILES envf=${STUB_IM_ENVF:-}
+          [ "$p" != - ] || { dir=''; files=''; envf=''; }
+          printf '/%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$n" "$(lb "$p")" "$(lb "$svc")" "$ref" "$st" "$x" "$id" "$(lb "$dir")" "$(lb "$files")" "$(lb "$envf")" ;;
+        *'compose.service"}}'*) printf '/%s\t%s\t%s\t%s\n' "$n" "$(lb "$p")" "$(lb "$svc")" "$ref" ;;
+        *RestartCount*) printf '/%s\t%s\t%s\tfalse\t0\tunless-stopped\t%s\n' "$n" "$st" "$x" "$h" ;;
+        *) exit 1 ;;
+      esac
+    done ;;
+  compose)
+    shift
+    args="$*"
+    while [ $# -gt 0 ]; do
+      case "$1" in -f | -p | --env-file | --project-directory) shift 2 ;; *) break ;; esac
+    done
+    case "${1:-}" in
+      version) [ "${STUB_IM_NOCOMPOSE:-}" != 1 ] || { echo "docker: unknown command: docker compose" >&2; exit 1; }
+        echo "Docker Compose version v2.40.0" ;;
+      pull)
+        printf '%s\n' "$args" >> "$STUB_DIR/imcompose.argv"
+        s=${!#}
+        if [ "${STUB_IM_BUILT:-}" = 1 ]; then echo " $s Skipped - No image to be pulled"; exit 0; fi
+        n=$(awk -F'|' -v s="$s" '$3 == s { print $1; exit }' "$D/ctrs")
+        r=$(full "$(field "$n" 4)")
+        id=$(awk -v r="$r" '$1 == r { print $2; exit }' "${STUB_IM_REG:-/dev/null}")
+        [ -n "$id" ] || { echo "Error response from daemon: manifest for $r not found: manifest unknown" >&2; exit 1; }
+        printf '%s|%s\n' "$r" "$id" >> "$D/images"
+        echo " $s Pulled" ;;
+      up)
+        printf '%s\n' "$args" >> "$STUB_DIR/imcompose.argv"
+        k=$(( $(cat "$D/ups" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$D/ups"
+        if [ "${STUB_IM_UP_FAIL:-}" = 1 ] || { [ "${STUB_IM_UP_FAIL:-}" = once ] && [ "$k" = 1 ]; }; then
+          echo "Error response from daemon: driver failed programming external connectivity" >&2; exit 1
+        fi
+        s=${!#}
+        n=$(awk -F'|' -v s="$s" '$3 == s { print $1; exit }' "$D/ctrs")
+        [ -n "$n" ] || { echo "no such service: $s" >&2; exit 1; }
+        id=$(img_id "$(field "$n" 4)") || { echo "Error: No such image" >&2; exit 1; }
+        if [ "${STUB_IM_V2NAMES:-}" = 1 ] && [ "${n#*_}" != "$n" ]; then
+          nn=$(printf '%s' "$n" | tr '_' '-')
+          awk -F'|' -v OFS='|' -v n="$n" -v nn="$nn" '$1 == n { $1 = nn } { print }' "$D/ctrs" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs"
+          n=$nn
+        fi
+        : > "$D/up.$n"
+        if [ -n "${STUB_IM_CRASH_ID:-}" ] && [ "$id" = "$STUB_IM_CRASH_ID" ]; then set_ctr "$n" "$id" exited 1; else set_ctr "$n" "$id" running 0; fi
+        echo " Container $n Started" ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+exit 0

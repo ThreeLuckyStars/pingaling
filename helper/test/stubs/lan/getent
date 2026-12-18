@@ -1,0 +1,8 @@
+#!/bin/bash
+# Test stand-in for getent (home-network gadgets, helper 1.3.19): `getent hosts <address>`.
+#   STUB_LAN_NAMES  a file: "<address> <name>" a line, the names DNS or /etc/hosts give
+printf '%s\n' "$*" >> "${STUB_DIR:?}/getent.argv"
+[ "$1" = hosts ] || exit 1
+n=$( [ -z "${STUB_LAN_NAMES:-}" ] || awk -v a="$2" '$1 == a { print $2; exit }' "$STUB_LAN_NAMES")
+[ -n "$n" ] || exit 2
+printf '%s       %s\n' "$2" "$n"

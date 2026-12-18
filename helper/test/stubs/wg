@@ -1,0 +1,17 @@
+#!/bin/bash
+# Test stand-in for wg (wireguard-tools). Never touches an interface.
+#   STUB_WG      a file with what `wg show all dump` prints, where "@-45@" stands
+#                for "45 seconds ago" in epoch seconds; unset: wg fails, as it
+#                does without root (exit 1)
+# `wg show interfaces` prints the dump's interface names on one line.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/wg.argv"
+[ -n "${STUB_WG:-}" ] && [ -r "$STUB_WG" ] || { echo "Unable to access interface: Operation not permitted" >&2; exit 1; }
+now=$(date +%s)
+dump() {
+  awk -F '\t' -v OFS='\t' -v now="$now" '{ for (i = 1; i <= NF; i++) if ($i ~ /^@-[0-9]+@$/) { v = $i; gsub(/[@-]/, "", v); $i = now - v } print }' "$STUB_WG"
+}
+case "$*" in
+  "show all dump") dump ;;
+  "show interfaces") dump | awk -F '\t' 'NF == 5 { printf "%s%s", (n++ ? " " : ""), $1 } END { if (n) print "" }' ;;
+  *) exit 1 ;;
+esac

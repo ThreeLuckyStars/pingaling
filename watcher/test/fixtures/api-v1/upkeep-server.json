@@ -1,0 +1,77 @@
+{
+  "updates": 1,
+  "summary": "headscale 0.29.6",
+  "items": [
+    {
+      "pkg": "headscale",
+      "name": "headscale",
+      "installed": "0.29.5",
+      "latest": "0.29.6",
+      "update": true,
+      "notes": "https://github.com/juanfont/headscale/releases/tag/v0.29.6",
+      "what": "The tailnet's coordination server — it decides which devices may talk to each other.",
+      "news": [
+        "Routes update right away after a node re-registers"
+      ],
+      "steps": [],
+      "byHelper": {
+        "host": "homelab",
+        "command": "sudo pingaling-helper update headscale",
+        "what": "It backs up, installs, checks headscale came back, and rolls back on its own if it didn't.",
+        "last": {
+          "at": 1761234060000,
+          "from": "0.29.4",
+          "to": "0.29.5",
+          "ok": true,
+          "running": false,
+          "detail": "healthy: /health answers, all 6 devices listed",
+          "backup": "headscale-0.29.4-20251023T154045Z",
+          "line": "Last update, Oct 23: 0.29.4 → 0.29.5, healthy: /health answers, all 6 devices listed.",
+          "warn": false
+        }
+      }
+    }
+  ],
+  "server": [
+    {
+      "id": "services",
+      "tier": 0,
+      "name": "Services",
+      "value": "1 down",
+      "badge": "failed",
+      "warn": true,
+      "what": "nginx.service failed. On homelab, systemctl status nginx.service says why."
+    },
+    {
+      "id": "reboot",
+      "tier": 1,
+      "name": "Reboot",
+      "value": "since Oct 20",
+      "since": 1760976720000,
+      "badge": "due",
+      "warn": false,
+      "what": "For a kernel update, which takes effect when homelab restarts, about a minute off the air."
+    },
+    {
+      "id": "updates",
+      "tier": 2,
+      "name": "System updates",
+      "value": "4 waiting",
+      "badge": "",
+      "warn": false,
+      "what": "homelab's own packages, 1 of them security fixes, from the package lists it already has. Install them with its package manager; a kernel among them means a reboot after."
+    },
+    {
+      "id": "backup",
+      "tier": 2,
+      "name": "Nightly backup",
+      "value": "6h ago · 412 KB",
+      "badge": "",
+      "warn": false,
+      "what": "headscale's database and keys (6 devices), kept on homelab for 14 nights. Never sent anywhere."
+    }
+  ],
+  "issue": "1 service down",
+  "reboot": true,
+  "ignored": []
+}

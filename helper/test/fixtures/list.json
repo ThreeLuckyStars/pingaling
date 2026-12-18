@@ -1,0 +1,222 @@
+[
+  {
+    "id": 10,
+    "machine_key": "mkey:1010101010101010101010101010101010101010101010101010101010101010",
+    "node_key": "nodekey:a010101010101010101010101010101010101010101010101010101010101010",
+    "disco_key": "discokey:b010101010101010101010101010101010101010101010101010101010101010",
+    "ip_addresses": [
+      "100.64.0.10",
+      "fd7a:115c:a1e0::a"
+    ],
+    "name": "laptop",
+    "user": {
+      "id": 2,
+      "name": "alice",
+      "display_name": "Alice",
+      "email": "alice@example.com",
+      "created_at": {
+        "seconds": 1750000000
+      }
+    },
+    "last_seen": {
+      "seconds": 1761390000
+    },
+    "expiry": {
+      "seconds": 0
+    },
+    "created_at": {
+      "seconds": 1750000100
+    },
+    "register_method": "REGISTER_METHOD_OIDC",
+    "given_name": "laptop",
+    "approved_routes": [],
+    "available_routes": [],
+    "subnet_routes": []
+  },
+  {
+    "id": 2,
+    "machine_key": "mkey:2020202020202020202020202020202020202020202020202020202020202020",
+    "node_key": "nodekey:a020202020202020202020202020202020202020202020202020202020202020",
+    "disco_key": "discokey:b020202020202020202020202020202020202020202020202020202020202020",
+    "ip_addresses": [
+      "100.64.0.2",
+      "fd7a:115c:a1e0::2"
+    ],
+    "name": "alice-phone",
+    "user": {
+      "id": 2,
+      "name": "alice",
+      "display_name": "Alice",
+      "email": "alice@example.com",
+      "created_at": {
+        "seconds": 1750000000
+      }
+    },
+    "last_seen": {
+      "seconds": 1761400000
+    },
+    "expiry": {
+      "seconds": 0
+    },
+    "created_at": {
+      "seconds": 1750000200
+    },
+    "register_method": "REGISTER_METHOD_OIDC",
+    "given_name": "alice-phone",
+    "online": true,
+    "approved_routes": []
+  },
+  {
+    "id": 30,
+    "machine_key": "mkey:3030303030303030303030303030303030303030303030303030303030303030",
+    "node_key": "nodekey:a030303030303030303030303030303030303030303030303030303030303030",
+    "disco_key": "discokey:b030303030303030303030303030303030303030303030303030303030303030",
+    "ip_addresses": [
+      "100.64.0.30"
+    ],
+    "name": "not-in-store",
+    "user": {
+      "id": 3,
+      "name": "bob"
+    },
+    "online": true,
+    "approved_routes": []
+  },
+  {
+    "id": 1,
+    "machine_key": "mkey:0101010101010101010101010101010101010101010101010101010101010101",
+    "node_key": "nodekey:a001010101010101010101010101010101010101010101010101010101010101",
+    "disco_key": "discokey:b001010101010101010101010101010101010101010101010101010101010101",
+    "ip_addresses": [
+      "100.64.0.1",
+      "fd7a:115c:a1e0::1"
+    ],
+    "name": "homelab-box",
+    "user": {
+      "id": 1,
+      "name": "homelab"
+    },
+    "given_name": "homelab-box",
+    "online": true,
+    "approved_routes": [],
+    "available_routes": [],
+    "subnet_routes": []
+  },
+  {
+    "id": 7,
+    "machine_key": "mkey:0707070707070707070707070707070707070707070707070707070707070707",
+    "node_key": "nodekey:a007070707070707070707070707070707070707070707070707070707070707",
+    "disco_key": "discokey:b007070707070707070707070707070707070707070707070707070707070707",
+    "ip_addresses": [
+      "100.64.0.7",
+      "fd7a:115c:a1e0::7"
+    ],
+    "name": "exit-box",
+    "user": {
+      "id": 3,
+      "name": "bob"
+    },
+    "given_name": "exit-box",
+    "online": true,
+    "approved_routes": [
+      "0.0.0.0/0",
+      "::/0",
+      "192.168.1.0/24"
+    ],
+    "available_routes": [
+      "0.0.0.0/0",
+      "::/0"
+    ]
+  },
+  {
+    "id": 15,
+    "machine_key": "mkey:1515151515151515151515151515151515151515151515151515151515151515",
+    "node_key": "nodekey:a015151515151515151515151515151515151515151515151515151515151515",
+    "disco_key": "discokey:b015151515151515151515151515151515151515151515151515151515151515",
+    "ip_addresses": [
+      "100.64.0.15"
+    ],
+    "name": "v6-only-host",
+    "user": {
+      "id": 3,
+      "name": "bob"
+    },
+    "given_name": "v6-only",
+    "online": true,
+    "approved_routes": [
+      "0.0.0.0/0"
+    ],
+    "available_routes": [
+      "0.0.0.0/0",
+      "::/0"
+    ]
+  },
+  {
+    "id": 12,
+    "machine_key": "mkey:1212121212121212121212121212121212121212121212121212121212121212",
+    "node_key": "nodekey:a012121212121212121212121212121212121212121212121212121212121212",
+    "disco_key": "discokey:b012121212121212121212121212121212121212121212121212121212121212",
+    "ip_addresses": [
+      "100.64.0.12"
+    ],
+    "name": "many-paths",
+    "user": {
+      "id": 2,
+      "name": "alice"
+    },
+    "online": true,
+    "subnet_routes": [
+      "0.0.0.0/0",
+      "::/0"
+    ]
+  },
+  {
+    "id": 3,
+    "machine_key": "mkey:0303030303030303030303030303030303030303030303030303030303030303",
+    "node_key": "nodekey:a003030303030303030303030303030303030303030303030303030303030303",
+    "disco_key": "discokey:b003030303030303030303030303030303030303030303030303030303030303",
+    "ip_addresses": [
+      "100.64.0.3"
+    ],
+    "name": "long-names",
+    "user": {
+      "id": 4,
+      "name": "a-user-with-a-rather-long-name-for-tests"
+    },
+    "given_name": "a-device-whose-given-name-runs-well-past-the-sixty-three-char-limit-x",
+    "online": true,
+    "approved_routes": []
+  },
+  {
+    "id": 20,
+    "machine_key": "mkey:2020202020202020202020202020202020202020202020202020202020202021",
+    "node_key": "nodekey:a020202020202020202020202020202020202020202020202020202020202021",
+    "disco_key": "discokey:b020202020202020202020202020202020202020202020202020202020202021",
+    "ip_addresses": [
+      "100.64.0.20"
+    ],
+    "name": "lan-only",
+    "user": {
+      "id": 3,
+      "name": "bob"
+    },
+    "given_name": "lan-only",
+    "online": true,
+    "approved_routes": []
+  },
+  {
+    "id": 4,
+    "machine_key": "mkey:0404040404040404040404040404040404040404040404040404040404040404",
+    "node_key": "nodekey:a004040404040404040404040404040404040404040404040404040404040404",
+    "disco_key": "discokey:b004040404040404040404040404040404040404040404040404040404040404",
+    "ip_addresses": [
+      "100.64.0.4"
+    ],
+    "name": "old-tablet",
+    "user": {
+      "id": 3,
+      "name": "bob"
+    },
+    "given_name": "tablette-été"
+  }
+]

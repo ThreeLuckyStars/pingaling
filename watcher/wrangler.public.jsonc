@@ -1,0 +1,27 @@
+// The public watcher's bundle. Used only to build:
+//   node watcher/scripts/build.mjs
+// runs `wrangler deploy --dry-run --outdir dist/cf --minify -c wrangler.public.jsonc`,
+// which bundles src/main.js the way Cloudflare runs it and uploads nothing.
+// Nobody deploys from this file. Each user's watcher is created by the app's
+// installer through Cloudflare's API in the user's own account, with the
+// same shape as below: script `pingaling`, ES module
+// `watcher.js`, this compatibility date, the 5-minute cron, KV `pingaling-data`
+// as STATE, version metadata as CF_VERSION, the plain-text WATCHER_ID,
+// PINGALING_INSTALL and PINGALING_HOST, the secrets WATCHER_KEY,
+// SESSION_SECRET and KEY_ENC_SECRET, workers.dev on, no routes, no email,
+// observability on. Everything a user can change lives in KV `config`.
+{
+  "name": "pingaling",
+  "main": "src/main.js",
+  "compatibility_date": "2026-06-08",
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // Must stay identical to UPTIME_CRON in src/index.js.
+  "triggers": { "crons": ["3-59/5 * * * *"] },
+  // A placeholder: the installer makes the namespace in the user's account
+  // and binds it by its real id. A dry run never looks it up.
+  "kv_namespaces": [
+    { "binding": "STATE", "id": "00000000000000000000000000000000" }
+  ],
+  "version_metadata": { "binding": "CF_VERSION" }
+}

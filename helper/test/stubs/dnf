@@ -1,0 +1,38 @@
+#!/bin/bash
+# Test stand-in for dnf, from its cache only (-C).
+#   STUB_DNF_CHECK   `check-update` output (file); STUB_DNF_CODE its exit code (100)
+#   STUB_DNF_SEC     `updateinfo list --security` output (file)
+#   STUB_DNF_REBOOT  1 when `needs-restarting -r` says a reboot is needed
+#   STUB_DNF_NOPLUGIN 1: no dnf-plugins-core, so needs-restarting is an unknown command (exit 1)
+#   (1.3, Smart One-tap; only with STUB_DNF_ACT=1, else these are unexpected)
+#   makecache, list --showduplicates tailscale (STUB_TS_OFFER), upgrade[-minimal] --security [--downloadonly],
+#   upgrade tailscale-<v> and downgrade tailscale-<v> (STUB_DIR/tsver); STUB_DNF_FAIL=1 fails the upgrades;
+#   STUB_DNF_KEEP: a package the security upgrade keeps back (a versionlock), still listed after it, exit 0
+printf '%s\n' "$*" >> "${STUB_DIR:?}/dnf.argv"
+if [ "${STUB_DNF_ACT:-}" = 1 ]; then
+  case "$*" in
+    --version) echo "4.19.2"; exit 0 ;;
+    *makecache*) exit 0 ;;
+    *"list --showduplicates tailscale"*) echo "Available Packages"; for v in ${STUB_TS_OFFER:-1.104.2 1.106.1}; do printf 'tailscale.x86_64   %s-1   tailscale-stable\n' "$v"; done; exit 0 ;;
+    *"upgrade tailscale-"* | *"downgrade tailscale-"*)
+      [ "${STUB_DNF_FAIL:-}" != 1 ] || { echo "Error: Transaction test error"; exit 1; }
+      for a in "$@"; do case "$a" in tailscale-*) printf '%s\n' "${a#tailscale-}" > "$STUB_DIR/tsver" ;; esac; done; exit 0 ;;
+    *--security*--downloadonly* | *--downloadonly*--security*) exit 0 ;;
+    *upgrade*--security* | *upgrade-minimal*)
+      [ "${STUB_DNF_FAIL:-}" != 1 ] || { echo "Error: Transaction test error"; exit 1; }
+      : > "$STUB_DIR/dnf.installed"; exit 0 ;;
+  esac
+fi
+case " $* " in *" -C "*) ;; *) echo "dnf stub: not from the cache: $*" >> "$STUB_DIR/unexpected"; exit 1 ;; esac
+case "$*" in
+  *check-update*) cat "${STUB_DNF_CHECK:?}"; exit "${STUB_DNF_CODE:-100}" ;;
+  *updateinfo*) if [ -e "$STUB_DIR/dnf.installed" ]; then { grep -F " ${STUB_DNF_KEEP:-no-such-package}-" "${STUB_DNF_SEC:?}" || true; }; else cat "${STUB_DNF_SEC:?}"; fi ;;
+  *needs-restarting*)
+    if [ "${STUB_DNF_NOPLUGIN:-0}" = 1 ]; then echo "No such command: needs-restarting." >&2; exit 1; fi
+    if [ "${STUB_DNF_REBOOT:-0}" = 1 ]; then
+      printf 'Core libraries or services have been updated since boot-up:\n  * kernel\n  * systemd\n\nReboot is required to fully utilize these updates.\n'
+      exit 1
+    fi
+    echo "No core libraries or services have been updated since boot-up." ;;
+  *) exit 1 ;;
+esac

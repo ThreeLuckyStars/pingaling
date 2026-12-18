@@ -1,0 +1,82 @@
+{
+  "ghcr.io/tale/headplane:0.7.3": {
+    "Id": "sha256:hp73",
+    "RepoTags": [
+      "ghcr.io/tale/headplane:0.7.3"
+    ],
+    "RepoDigests": [],
+    "Config": {
+      "Hostname": "",
+      "Domainname": "",
+      "User": "0",
+      "Env": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "SSL_CERT_FILE=/etc/ssl/cert.pem",
+        "NODE_ENV=production"
+      ],
+      "Cmd": [
+        "/app/build/server/main.js"
+      ],
+      "Healthcheck": {
+        "Test": [
+          "CMD",
+          "/bin/hp_healthcheck"
+        ],
+        "Interval": 30000000000,
+        "Timeout": 5000000000,
+        "StartPeriod": 5000000000,
+        "Retries": 3
+      },
+      "WorkingDir": "/app",
+      "Entrypoint": [
+        "/nodejs/bin/node"
+      ],
+      "Volumes": null,
+      "ExposedPorts": null,
+      "Labels": {
+        "org.opencontainers.image.source": "https://github.com/tale/headplane",
+        "org.opencontainers.image.version": "0.7.3"
+      }
+    }
+  },
+  "ghcr.io/tale/headplane:0.8.0": {
+    "Id": "sha256:hp80",
+    "RepoTags": [
+      "ghcr.io/tale/headplane:0.8.0"
+    ],
+    "RepoDigests": [],
+    "Config": {
+      "Hostname": "",
+      "Domainname": "",
+      "User": "0",
+      "Env": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "SSL_CERT_FILE=/etc/ssl/cert.pem",
+        "NODE_ENV=production"
+      ],
+      "Cmd": [
+        "/app/build/server/main.js"
+      ],
+      "Healthcheck": {
+        "Test": [
+          "CMD",
+          "/bin/hp_healthcheck"
+        ],
+        "Interval": 30000000000,
+        "Timeout": 5000000000,
+        "StartPeriod": 5000000000,
+        "Retries": 3
+      },
+      "WorkingDir": "/app",
+      "Entrypoint": [
+        "/nodejs/bin/node"
+      ],
+      "Volumes": null,
+      "ExposedPorts": null,
+      "Labels": {
+        "org.opencontainers.image.source": "https://github.com/tale/headplane",
+        "org.opencontainers.image.version": "0.8.0"
+      }
+    }
+  }
+}

@@ -1,0 +1,258 @@
+#!/bin/bash
+# Test stand-in for docker with Headplane started by plain docker run (helper 1.3.25), on PATH only in its tests
+# (test/run.sh HDP). Containers and images are docker inspect's own JSON, kept in STUB_DIR/hpd, from:
+#   STUB_HPD_CTRS    a file: a JSON array of containers, as docker inspect prints them
+#   STUB_HPD_IMAGES  a file: a JSON array of images, as docker image inspect prints them (Id, RepoTags, Config)
+#   STUB_HPD_REG     a file: {reference: image}, what a pull of that reference gets (else: manifest unknown)
+#   STUB_HPD_INFO    a file: what docker info --format '{{json .}}' prints (else json-file, cgroup v2, runc)
+#   STUB_HPD_PODMAN=1        this is Podman's docker-compatible CLI
+#   STUB_HPD_UNHEALTHY_ID    an image id whose containers fail Docker's health check once started
+#   STUB_HPD_STARTING_ID     an image id whose containers never get past their health check's first wait
+#   STUB_HPD_CRASH_ID        an image id whose containers keep restarting
+#   STUB_HPD_START_FAIL_ID   an image id whose containers Docker can't start
+#   STUB_HPD_CREATE_FAIL=1   docker create fails (and leaves nothing)
+#   STUB_HPD_STOP_FAIL=1     docker stop fails
+#   STUB_HPD_DROP            a create flag (with its value) Docker loses: the new container comes out without it
+#   STUB_HPD_RESTART_ON_PULL=1  something restarts Headplane's container while the image is pulled (a new start time)
+#   STUB_CTR_ROOT            a folder that stands in for its container's / (`exec <name> cat <path>`)
+# docker create builds the container the way Docker does: the image's own env, labels, command, user, workdir and
+# health check merged with the flags; --env-file and --label-file read (their values never logged). Everything is
+# logged in docker.argv; pulls in hppull.argv, tags in hptag.argv; rename, stop, start, rm, create and network connect
+# in hpd.ops (names, ids and flags only).
+printf '%s\n' "$*" >> "${STUB_DIR:?}/docker.argv"
+D=$STUB_DIR/hpd
+mkdir -p "$D"
+[ -e "$D/ctrs.json" ] || { if [ -n "${STUB_HPD_CTRS:-}" ]; then cp "$STUB_HPD_CTRS" "$D/ctrs.json"; else echo '[]' > "$D/ctrs.json"; fi; }
+[ -e "$D/images.json" ] || { if [ -n "${STUB_HPD_IMAGES:-}" ]; then cp "$STUB_HPD_IMAGES" "$D/images.json"; else echo '[]' > "$D/images.json"; fi; }
+[ -e "$D/n" ] || echo 0 > "$D/n"
+ops() { printf '%s\n' "$*" >> "$STUB_DIR/hpd.ops"; }
+full() { case "${1##*/}" in *:* | *@*) printf '%s' "$1" ;; *) printf '%s:latest' "$1" ;; esac; }
+# The container a name or an id (or its start) names, as JSON; else nothing.
+ctr() { jq -c --arg x "$1" '[.[] | select(.Name == "/" + $x or .Id == $x or (($x | length) >= 6 and (.Id | startswith($x))))][0] // empty' "$D/ctrs.json"; }
+img() { jq -c --arg x "$1" --arg f "$(full "$1")" '[.[] | select(.Id == $x or ((.RepoTags // []) | index($f)))][0] // empty' "$D/images.json"; }
+# set <id> <jq filter>: that container changed.
+set_ctr() { jq --arg id "$1" "map(if .Id == \$id then ($2) else . end)" "$D/ctrs.json" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs.json"; }
+tick() { local n; n=$(( $(cat "$D/n") + 1 )); echo "$n" > "$D/n"; printf '%s' "$n"; }
+when() { printf '2026-12-13T10:%02d:%02d.000000000Z' $(( ($1 / 60) % 60 )) $(( $1 % 60 )); }
+nodash() { while [ $# -gt 0 ]; do case "$1" in -f | --format) shift 2 ;; -*) shift ;; *) printf '%s\n' "$1"; shift ;; esac; done; }
+
+case "${1:-}" in
+  --version) if [ "${STUB_HPD_PODMAN:-}" = 1 ]; then echo "podman version 5.2.3"; else echo "Docker version 29.9.3, build 0a1b2c3"; fi ;;
+  version) echo "29.9.3" ;;
+  info)
+    case "$*" in
+      *DockerRootDir*) echo "/var/lib/docker" ;;
+      *'{{json .}}'*) if [ -n "${STUB_HPD_INFO:-}" ]; then cat "$STUB_HPD_INFO"; else echo '{"LoggingDriver":"json-file","CgroupVersion":"2","DefaultRuntime":"runc","DockerRootDir":"/var/lib/docker","ServerVersion":"29.9.3"}'; fi ;;
+      *) echo "Server Version: 29.9.3" ;;
+    esac ;;
+  ps)
+    case "$*" in
+      *'{{.Names}}|{{.Image}}'*) jq -r '.[] | select(.State.Status == "running" or .State.Status == "restarting") | (.Name | ltrimstr("/")) + "|" + .Config.Image' "$D/ctrs.json" ;;
+      *'{{.ID}} {{.Image}}'* | *'{{.Names}} {{.Image}}'*) jq -r '.[] | select(.State.Status == "running" or .State.Status == "restarting") | (.Name | ltrimstr("/")) + " " + .Config.Image' "$D/ctrs.json" ;;
+      *-aq*) ;;
+      *) jq -r '.[] | select(.State.Status == "running") | .Name | ltrimstr("/")' "$D/ctrs.json" ;;
+    esac ;;
+  pull)
+    r=$(full "${!#}")
+    printf '%s\n' "$r" >> "$STUB_DIR/hppull.argv"
+    i=$(jq -c --arg r "$r" '.[$r] // empty' "${STUB_HPD_REG:-/dev/null}" 2>/dev/null)
+    [ -n "$i" ] || { echo "Error response from daemon: manifest for $r not found: manifest unknown" >&2; exit 1; }
+    jq --argjson i "$i" --arg r "$r" 'map(.RepoTags = ((.RepoTags // []) - [$r])) | if any(.[]; .Id == $i.Id) then map(if .Id == $i.Id then .RepoTags += [$r] else . end) else . + [$i + {RepoTags: [$r]}] end' \
+      "$D/images.json" > "$D/images.new" && mv "$D/images.new" "$D/images.json"
+    if [ "${STUB_HPD_RESTART_ON_PULL:-}" = 1 ]; then
+      c=$(ctr headplane); [ -z "$c" ] || set_ctr "$(printf '%s' "$c" | jq -r .Id)" ".State.StartedAt = \"$(when "$(tick)")\""
+    fi
+    echo "Status: Downloaded newer image for $r" ;;
+  tag)
+    printf '%s %s\n' "$2" "$3" >> "$STUB_DIR/hptag.argv"
+    i=$(img "$2"); [ -n "$i" ] || { echo "Error response from daemon: No such image: $2" >&2; exit 1; }
+    jq --arg id "$(printf '%s' "$i" | jq -r .Id)" --arg r "$(full "$3")" 'map(.RepoTags = ((.RepoTags // []) - [$r]) | if .Id == $id then .RepoTags += [$r] else . end)' \
+      "$D/images.json" > "$D/images.new" && mv "$D/images.new" "$D/images.json" ;;
+  image)
+    shift
+    [ "${1:-}" = inspect ] || exit 1
+    r=$(nodash "$@" | tail -n 1)
+    i=$(img "$r"); [ -n "$i" ] || { echo "Error: No such image: $r" >&2; exit 1; }
+    case "$*" in
+      *'{{.Id}}'*) printf '%s' "$i" | jq -r .Id ;;
+      *RepoTags*) printf '%s' "$i" | jq -r '(.RepoTags // []) | join(" ")' ;;
+      *) printf '%s' "$i" | jq '[.]' ;;
+    esac ;;
+  exec)
+    case "$*" in "exec "*" cat /"*) [ -n "${STUB_CTR_ROOT:-}" ] && [ -r "$STUB_CTR_ROOT${!#}" ] && exec cat "$STUB_CTR_ROOT${!#}" ;; esac
+    exit 1 ;;
+  logs) echo "2026-12-13T09:14:07Z ERROR [headplane] could not reach headscale at its API: connection refused" ;;
+  inspect)
+    n=${!#}
+    c=$(ctr "$n"); [ -n "$c" ] || { echo "Error: No such object: $n" >&2; exit 1; }
+    if [ -n "${STUB_HPD_CRASH_ID:-}" ] && [ "$(printf '%s' "$c" | jq -r '.Image + "|" + .State.Status')" = "$STUB_HPD_CRASH_ID|running" ]; then
+      c=$(printf '%s' "$c" | jq -c '.State.Status = "restarting" | .State.Restarting = true')
+    fi
+    case "$*" in
+      *'com.docker.compose.project.working_dir'*)
+        printf '%s' "$c" | jq -r '(.Config.Labels // {}) as $l | [$l["com.docker.compose.project"], $l["com.docker.compose.project.working_dir"], $l["com.docker.compose.project.config_files"], $l["com.docker.compose.service"], $l["io.kubernetes.pod.name"]] | map(. // "<no value>") + [.Image] | join("|")' ;;
+      *'{{.State.Status}}|{{.State.Restarting}}|{{.Image}}'*) printf '%s' "$c" | jq -r '[.State.Status, (.State.Restarting | tostring), .Image, (.State.Health.Status // "")] | join("|")' ;;
+      *'{{.State.Status}}|{{.State.Restarting}}|{{.State.ExitCode}}|'*) printf '%s' "$c" | jq -r '[.State.Status, (.State.Restarting | tostring), (.State.ExitCode | tostring), (.State.Health.Status // "")] | join("|")' ;;
+      *Mounts*) printf '%s' "$c" | jq -r '.Mounts[]? | .Source + "|" + .Destination' ;;
+      *NetworkSettings*) printf '%s' "$c" | jq -r '[.NetworkSettings.Networks[]? | .IPAddress // "" | select(. != "")] | join(" ") + " "' ;;
+      *image.version*) printf '%s' "$c" | jq -r '.Config.Labels["org.opencontainers.image.version"] // "<no value>"' ;;
+      *'{{.Config.Image}}'*) printf '%s' "$c" | jq -r .Config.Image ;;
+      *'{{.Id}}'*) printf '%s' "$c" | jq -r .Id ;;
+      *' -f '* | *--format*) exit 1 ;;
+      *) printf '%s' "$c" | jq '[.]' ;;
+    esac ;;
+  rename)
+    c=$(ctr "$2"); [ -n "$c" ] || { echo "Error: No such container: $2" >&2; exit 1; }
+    [ -z "$(ctr "$3")" ] || { echo "Error response from daemon: Conflict. The container name \"/$3\" is already in use" >&2; exit 1; }
+    ops "rename $2 $3"
+    set_ctr "$(printf '%s' "$c" | jq -r .Id)" ".Name = \"/$3\"" ;;
+  stop)
+    x=${!#}; ops "stop $x"
+    [ "${STUB_HPD_STOP_FAIL:-}" != 1 ] || { echo "Error response from daemon: cannot stop container: permission denied" >&2; exit 1; }
+    c=$(ctr "$x"); [ -n "$c" ] || { echo "Error: No such container: $x" >&2; exit 1; }
+    set_ctr "$(printf '%s' "$c" | jq -r .Id)" '.State.Status = "exited" | .State.Running = false | .State.Restarting = false | del(.State.Health) | .NetworkSettings.Ports = {}' ;;
+  start)
+    x=${!#}; ops "start $x"
+    c=$(ctr "$x"); [ -n "$c" ] || { echo "Error: No such container: $x" >&2; exit 1; }
+    im=$(printf '%s' "$c" | jq -r .Image)
+    [ "$im" != "${STUB_HPD_START_FAIL_ID:-}" ] || { echo "Error response from daemon: failed to create task for container: OCI runtime create failed" >&2; exit 1; }
+    h=healthy
+    [ "$im" != "${STUB_HPD_UNHEALTHY_ID:-}" ] || h=unhealthy
+    [ "$im" != "${STUB_HPD_STARTING_ID:-}" ] || h=starting
+    set_ctr "$(printf '%s' "$c" | jq -r .Id)" ".State.Status = \"running\" | .State.Running = true | .State.StartedAt = \"$(when "$(tick)")\"
+      | (if ((.Config.Healthcheck.Test // []) | length) > 0 and (.Config.Healthcheck.Test[0] != \"NONE\") then .State.Health = {Status: \"$h\", FailingStreak: 0, Log: []} else del(.State.Health) end)
+      | .NetworkSettings.Ports = (if .HostConfig.NetworkMode == \"host\" then {} else (.HostConfig.PortBindings // {} | with_entries(.value |= map({HostIp: (if (.HostIp // \"\") == \"\" then \"0.0.0.0\" else .HostIp end), HostPort}))) end)" ;;
+  rm)
+    x=${!#}; ops "rm ${*:2}"
+    c=$(ctr "$x"); [ -n "$c" ] || { echo "Error: No such container: $x" >&2; exit 1; }
+    case " $* " in *' -f '*) ;; *) [ "$(printf '%s' "$c" | jq -r .State.Running)" != true ] || { echo "Error response from daemon: cannot remove container: container is running: stop the container before removing or force remove" >&2; exit 1; } ;; esac
+    jq --arg id "$(printf '%s' "$c" | jq -r .Id)" 'map(select(.Id != $id))' "$D/ctrs.json" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs.json" ;;
+  network)
+    [ "${2:-}" = connect ] || exit 1
+    shift 2
+    ops "network connect $*"
+    a=() ip='' ip6=''
+    while [ $# -gt 2 ]; do case "$1" in --alias) a+=("$2"); shift 2 ;; --ip) ip=$2; shift 2 ;; --ip6) ip6=$2; shift 2 ;; *) shift 2 ;; esac; done
+    c=$(ctr "$2"); [ -n "$c" ] || { echo "Error: No such container: $2" >&2; exit 1; }
+    set_ctr "$(printf '%s' "$c" | jq -r .Id)" "$(jq -rn --arg n "$1" --arg ip "$ip" --arg ip6 "$ip6" --argjson al "$(printf '%s\n' ${a[@]+"${a[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" '{($n): {IPAMConfig: (if $ip != "" or $ip6 != "" then {IPv4Address: $ip, IPv6Address: $ip6} else null end), Links: null, Aliases: (if ($al | length) > 0 then $al else null end), NetworkID: ("net-" + $n), IPAddress: (if $ip != "" then $ip else "172.21.0.7" end), DriverOpts: null}} | ".NetworkSettings.Networks += " + tojson')" ;;
+  create)
+    shift
+    [ "${STUB_HPD_CREATE_FAIL:-}" != 1 ] || { ops "create (failed)"; echo "Error response from daemon: Conflict. invalid mount config" >&2; exit 1; }
+    # The flags, Docker's way: --env-file and --label-file read here (into the spec, never logged).
+    envf='' labf=''
+    args=()
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --env-file) envf=$(cat "$2"); shift 2 ;;
+        --label-file) labf=$(cat "$2"); shift 2 ;;
+        *) args+=("$1"); shift ;;
+      esac
+    done
+    spec=$(jq -n --arg drop "${STUB_HPD_DROP:-}" '
+      def bools: ["--privileged", "--read-only", "--tty", "--interactive", "--init", "--init=false", "--oom-kill-disable", "--no-healthcheck", "-P"];
+      def walk_a($a; $i; $acc):
+        if $i >= ($a | length) then $acc
+        elif $acc.image != null then walk_a($a; $i + 1; $acc | .cmd += [$a[$i]])
+        elif ($a[$i] | IN(bools[])) then walk_a($a; $i + 1; if $a[$i] == $drop then $acc else $acc | .b += [$a[$i]] end)
+        elif ($a[$i] | startswith("-")) then walk_a($a; $i + 2; if $a[$i] == $drop then $acc else $acc | .kv += [[$a[$i], $a[$i + 1]]] end)
+        else walk_a($a; $i + 1; $acc | .image = $a[$i]) end;
+      walk_a($a; 0; {kv: [], b: [], cmd: [], image: null})' --argjson a "$(printf '%s\n' ${args[@]+"${args[@]}"} | jq -R . | jq -sc .)")
+    name=$(printf '%s' "$spec" | jq -r '[.kv[] | select(.[0] == "--name") | .[1]] | last // empty')
+    ref=$(printf '%s' "$spec" | jq -r '.image // empty')
+    [ -z "$name" ] || [ -z "$(ctr "$name")" ] || { echo "Error response from daemon: Conflict. The container name \"/$name\" is already in use" >&2; exit 1; }
+    i=$(img "$ref"); [ -n "$i" ] || { echo "Unable to find image '$ref' locally" >&2; exit 1; }
+    n=$(tick)
+    id=$(printf 'hpd-new-%s' "$n" | shasum -a 256 | cut -c1-64)
+    new=$(jq -n --argjson s "$spec" --argjson i "$i" --arg envf "$envf" --arg labf "$labf" --arg id "$id" --arg name "${name:-quirky_$n}" --arg at "$(when "$n")" '
+      def vals($f): [$s.kv[] | select(.[0] == $f) | .[1]];
+      def one($f): vals($f) | last;
+      def has($f): ($s.b | index($f)) != null;
+      def nz: if . == null then null else . end;
+      def ornull: if length == 0 then null else . end;
+      def num($f; $d): (one($f) | if . == null then $d else tonumber end);
+      def dur: if . == null then null else (rtrimstr("ns") | tonumber) end;
+      def lines: split("\n") | map(select(length > 0 and (startswith("#") | not)));
+      def setenv($e; $kv): ($kv | split("=")[0]) as $k | ([$e[] | select(split("=")[0] != $k)] + [$kv]);
+      ($i.Config // {}) as $I
+      | (one("--network") // "bridge") as $net
+      | (reduce ((vals("-e") + vals("--env") + ($envf | lines))[]) as $kv ($I.Env // []; setenv(.; $kv))) as $env
+      | (reduce ((vals("--label") + vals("-l") + ($labf | lines))[]) as $kv ({}; . + {($kv | split("=")[0]): ($kv | split("=")[1:] | join("="))})) as $labels
+      | ([vals("-p")[] | capture("^((?<ip>\\[[^]]*\\]|[0-9]+\\.[0-9.]+):)?((?<hp>[0-9]*):)?(?<cp>[0-9]+)(/(?<pr>[a-z]+))?$")
+          | {key: "\(.cp)/\(.pr // "tcp")", value: [{HostIp: ((.ip // "") | ltrimstr("[") | rtrimstr("]")), HostPort: (.hp // "")}]}]
+         | group_by(.key) | map({key: .[0].key, value: (map(.value) | add)}) | from_entries) as $pb
+      | (one("--entrypoint")) as $ep
+      | ((($I.Healthcheck // {}) + ({Test: (if one("--health-cmd") then ["CMD-SHELL", one("--health-cmd")] else null end),
+            Interval: (one("--health-interval") | dur), Timeout: (one("--health-timeout") | dur), StartPeriod: (one("--health-start-period") | dur),
+            StartInterval: (one("--health-start-interval") | dur), Retries: (one("--health-retries") | if . then tonumber else null end)} | with_entries(select(.value != null))))
+         | if has("--no-healthcheck") then {Test: ["NONE"]} elif . == {} then null else . end) as $hc
+      | ([vals("-v")[] | split(":") | {s: .[0], d: .[1], o: (.[2] // "")}
+          | if (.s | startswith("/")) then {Type: "bind", Source: .s, Destination: .d, Mode: .o, RW: ((.o | split(",") | index("ro")) == null),
+              Propagation: ([.o | split(",")[] | select(IN("rprivate", "private", "rshared", "shared", "rslave", "slave"))][0] // "rprivate")}
+            else {Type: "volume", Name: .s, Source: "/var/lib/docker/volumes/\(.s)/_data", Destination: .d, Driver: "local", Mode: (if .o == "" then "z" else .o end),
+              RW: ((.o | split(",") | index("ro")) == null), Propagation: ""} end]) as $vm
+      | ([vals("--mount")[] | split(",") | map(split("=") | {key: .[0], value: (.[1:] | join("="))}) | from_entries
+          | {Type: .type, Source: (.source // .src // ""), Target: (.target // .dst // .destination), ReadOnly: (has("readonly") or has("ro"))}
+            + (if .["bind-propagation"] then {BindOptions: {Propagation: .["bind-propagation"]}} else {} end)]) as $hm
+      | ([$hm[] | {Type, Source: (if .Type == "volume" then "/var/lib/docker/volumes/\(.Source)/_data" else .Source end), Destination: .Target,
+           Mode: "", RW: (.ReadOnly | not), Propagation: (.BindOptions.Propagation // (if .Type == "bind" then "rprivate" else "" end))}
+          + (if .Type == "volume" then {Name: .Source, Driver: "local"} else {} end)]) as $mm
+      | ([($I.Volumes // {}) | keys[] | . as $d | select(any(($vm + $mm)[]; .Destination == $d) | not)
+          | {Type: "volume", Name: ("anon\($id[0:8])" + ($d | gsub("[^a-z]"; ""))), Source: "/var/lib/docker/volumes/anon/_data", Destination: $d, Driver: "local", Mode: "", RW: true, Propagation: ""}]) as $anon
+      | {
+          Id: $id, Created: $at, Path: "", Args: [],
+          State: {Status: "created", Running: false, Paused: false, Restarting: false, OOMKilled: false, Dead: false, Pid: 0, ExitCode: 0, Error: "", StartedAt: "0001-01-01T00:00:00Z", FinishedAt: "0001-01-01T00:00:00Z"},
+          Image: $i.Id, Name: ("/" + $name), RestartCount: 0, Driver: "overlay2", Platform: "linux", AppArmorProfile: "docker-default",
+          HostConfig: {
+            Binds: (vals("-v") | ornull), ContainerIDFile: "",
+            LogConfig: {Type: (one("--log-driver") // "json-file"), Config: (reduce vals("--log-opt")[] as $o ({}; . + {($o | split("=")[0]): ($o | split("=")[1:] | join("="))}))},
+            NetworkMode: $net, PortBindings: $pb,
+            RestartPolicy: ((one("--restart") // "no") | split(":") | {Name: .[0], MaximumRetryCount: ((.[1] // "0") | tonumber)}),
+            AutoRemove: false, VolumeDriver: (one("--volume-driver") // ""), VolumesFrom: null, ConsoleSize: [0, 0],
+            CapAdd: (vals("--cap-add") | ornull), CapDrop: (vals("--cap-drop") | ornull), CgroupnsMode: (one("--cgroupns") // "private"),
+            Dns: vals("--dns"), DnsOptions: vals("--dns-option"), DnsSearch: vals("--dns-search"), ExtraHosts: (vals("--add-host") | ornull),
+            GroupAdd: (vals("--group-add") | ornull), IpcMode: (one("--ipc") // "private"), Cgroup: "", Links: null,
+            OomScoreAdj: num("--oom-score-adj"; 0), PidMode: (one("--pid") // ""), Privileged: has("--privileged"), PublishAllPorts: has("-P"),
+            ReadonlyRootfs: has("--read-only"), SecurityOpt: (vals("--security-opt") | ornull), UTSMode: (one("--uts") // ""), UsernsMode: (one("--userns") // ""),
+            ShmSize: num("--shm-size"; 67108864), Runtime: (one("--runtime") // "runc"), Isolation: "",
+            CpuShares: num("--cpu-shares"; 0), Memory: num("--memory"; 0), NanoCpus: (one("--cpus") | if . then (tonumber * 1000000000 | round) else 0 end),
+            CgroupParent: (one("--cgroup-parent") // ""), BlkioWeight: num("--blkio-weight"; 0), BlkioWeightDevice: [], BlkioDeviceReadBps: [],
+            BlkioDeviceWriteBps: [], BlkioDeviceReadIOps: [], BlkioDeviceWriteIOps: [], CpuPeriod: num("--cpu-period"; 0), CpuQuota: num("--cpu-quota"; 0),
+            CpuRealtimePeriod: num("--cpu-rt-period"; 0), CpuRealtimeRuntime: num("--cpu-rt-runtime"; 0), CpusetCpus: (one("--cpuset-cpus") // ""), CpusetMems: (one("--cpuset-mems") // ""),
+            Devices: [vals("--device")[] | split(":") | {PathOnHost: .[0], PathInContainer: (.[1] // .[0]), CgroupPermissions: (.[2] // "rwm")}],
+            DeviceCgroupRules: (vals("--device-cgroup-rule") | ornull), DeviceRequests: null,
+            MemoryReservation: num("--memory-reservation"; 0), MemorySwap: num("--memory-swap"; 0),
+            MemorySwappiness: (one("--memory-swappiness") | if . then tonumber else null end),
+            OomKillDisable: (if has("--oom-kill-disable") then true else null end), PidsLimit: (one("--pids-limit") | if . then tonumber else null end),
+            Ulimits: [vals("--ulimit")[] | capture("^(?<n>[^=]+)=(?<s>-?[0-9]+)(:(?<h>-?[0-9]+))?$") | {Name: .n, Soft: (.s | tonumber), Hard: ((.h // .s) | tonumber)}],
+            Tmpfs: (reduce vals("--tmpfs")[] as $t (null; . + {($t | split(":")[0]): ($t | split(":")[1:] | join(":"))})),
+            Sysctls: (reduce vals("--sysctl")[] as $t (null; . + {($t | split("=")[0]): ($t | split("=")[1:] | join("="))})),
+            StorageOpt: (reduce vals("--storage-opt")[] as $t (null; . + {($t | split("=")[0]): ($t | split("=")[1:] | join("="))})),
+            Init: (if has("--init") then true elif has("--init=false") then false else null end),
+            Mounts: ($hm | ornull), CpuCount: 0, CpuPercent: 0, IOMaximumIOps: 0, IOMaximumBandwidth: 0, MaskedPaths: ["/proc/asound"], ReadonlyPaths: ["/proc/bus"]
+          },
+          Mounts: ($vm + $mm + $anon),
+          Config: {
+            Hostname: (one("--hostname") // (if $net == "host" then "homelab" else $id[0:12] end)), Domainname: (one("--domainname") // ""),
+            User: (one("--user") // one("-u") // $I.User // ""), AttachStdin: false, AttachStdout: true, AttachStderr: true,
+            ExposedPorts: ((($I.ExposedPorts // {}) + ([vals("--expose")[] | {key: (if contains("/") then . else . + "/tcp" end), value: {}}] | from_entries)
+              + ($pb | with_entries(.value = {}))) | if . == {} then null else . end),
+            Tty: has("--tty"), OpenStdin: has("--interactive"), StdinOnce: false, Env: $env,
+            Cmd: (if ($s.cmd | length) > 0 then $s.cmd elif $ep != null then null else $I.Cmd end),
+            Healthcheck: $hc, Image: $s.image, Volumes: $I.Volumes, WorkingDir: (one("--workdir") // one("-w") // $I.WorkingDir // ""),
+            Entrypoint: (if $ep != null then (if $ep == "" then null else [$ep] end) else $I.Entrypoint end), OnBuild: null,
+            Labels: (($I.Labels // {}) + $labels), StopSignal: (one("--stop-signal") // $I.StopSignal),
+            StopTimeout: (one("--stop-timeout") | if . then tonumber else null end)
+          } | with_entries(select(.value != null or (.key | IN("Cmd", "Entrypoint", "Healthcheck", "Labels", "OnBuild", "Volumes", "ExposedPorts")))),
+          NetworkSettings: {Bridge: "", SandboxID: "", Ports: {},
+            Networks: (if $net == "host" then {host: {IPAMConfig: null, Links: null, Aliases: null, NetworkID: "net-host", EndpointID: "", Gateway: "", IPAddress: "", DNSNames: null}}
+              elif $net == "none" then {none: {IPAMConfig: null, Links: null, Aliases: null, NetworkID: "net-none", IPAddress: ""}}
+              else {($net): {IPAMConfig: (if one("--ip") or one("--ip6") then ({IPv4Address: one("--ip"), IPv6Address: one("--ip6")} | with_entries(select(.value != null))) else null end),
+                Links: null, Aliases: (if $net == "bridge" then null else (vals("--network-alias") + [$id[0:12]]) end), NetworkID: ("net-" + $net),
+                IPAddress: (one("--ip") // (if $net == "bridge" then "172.17.0.9" else "172.20.0.9" end)), DriverOpts: null}} end)}
+        }')
+    jq --argjson c "$new" '. + [$c]' "$D/ctrs.json" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs.json"
+    ops "create --name $name $ref"
+    echo "$id" ;;
+  *) exit 0 ;;
+esac
+exit 0

@@ -1,0 +1,8 @@
+pingaling-action-v1
+helper=3f9c1a7e5d20b864
+id=8c41d2e09a7b3f16
+kind=trust
+to=p256:A0W2NQIw6t2OgZxHryC/89IB3lsCgj9ERJCoQ4OfKGjL
+name=iPad
+iat=1794571200
+exp=1794572100

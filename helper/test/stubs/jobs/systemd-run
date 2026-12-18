@@ -1,0 +1,18 @@
+#!/bin/bash
+# Test stand-in for systemd-run (one-tap Install, 1.1.1): records what the
+# helper would start as its own transient unit, and starts nothing. On PATH
+# only for the one-tap tests (test/run.sh JPATH), so the rest of the tests
+# run on a server where the helper takes no install from the app.
+#   STUB_DIR             folder for the logs (required)
+#   STUB_SDRUN_FAIL      1: refuse, as a systemd that can't start it would
+# With --pipe (and --wait), as caddy validate runs as Caddy's own service would: the command after the
+# options runs here, its output piped back; the --property options are only logged (STUB_DIR/systemd-run.argv).
+set -u
+printf '%s\n' "$*" >> "${STUB_DIR:?}/systemd-run.argv"
+[ "${STUB_SDRUN_FAIL:-}" != 1 ] || exit 1
+case " $* " in
+  *" --pipe "*)
+    while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
+    exec "$@" ;;
+esac
+exit 0

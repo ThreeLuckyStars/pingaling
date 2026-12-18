@@ -1,0 +1,40 @@
+#!/bin/bash
+# Test stand-in for journalctl (1.3.9, Free up disk space): --vacuum-size=<size> frees STUB_FREE_JOURNAL KB
+# (STUB_DIR/df.freed, as the df stand-in reads it); STUB_JOURNAL_FAIL=1 fails it. -k ...: the kernel's
+# log, STUB_KMSG (a file), for the name of a program stopped for memory; without it, nothing. (1.3.11) -u <unit>: its
+# journal, STUB_JOURNAL_U. (1.3.15) -q ...: sshd's own lines, STUB_SSHLOG.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/journalctl.argv"
+case "${1:-}" in
+  --vacuum-size=*)
+    [ "${STUB_JOURNAL_FAIL:-}" != 1 ] || { echo "Failed to vacuum: Permission denied" >&2; exit 1; }
+    [ -z "${STUB_FREE_JOURNAL:-}" ] || echo "$STUB_FREE_JOURNAL" >> "$STUB_DIR/df.freed"
+    echo "Vacuuming done, freed 0B of archived journals from /var/log/journal." ;;
+  -k) [ -z "${STUB_KMSG:-}" ] || cat "$STUB_KMSG" ;;
+  # (1.3.8, the timeline) --no-pager -q -o short-unix --since @<t> --until @<t> (_PID=1 UNIT=<unit>.service | -u
+  # headscale.service | SYSLOG_IDENTIFIER=CRON): STUB_TL_JOURNAL (a file of "<unit or tag>|<short-unix line>"), the
+  # lines for that one from --since on.
+  --no-pager)
+    [ -n "${STUB_TL_JOURNAL:-}" ] || exit 1
+    since=$(printf '%s\n' "$*" | sed -n 's/.*--since @\([0-9]*\).*/\1/p')
+    case "$*" in
+      *UNIT=*) w=$(printf '%s\n' "$*" | sed -n 's/.*UNIT=\([^ ]*\)\.service.*/\1/p') ;;
+      *"-u headscale.service"*) w=hs ;;
+      *SYSLOG_IDENTIFIER=CRON*) w=cron ;;
+      *) exit 1 ;;
+    esac
+    awk -F '|' -v w="$w" -v s="${since:-0}" '$1 == w { l = substr($0, length($1) + 2); split(l, p, "."); if (p[1] + 0 >= s + 0) print l }' "$STUB_TL_JOURNAL" ;;
+  # (1.3.11, Explain the log) -u <unit> -n <n> --no-pager -o cat: STUB_JOURNAL_U (a file), the unit's last messages;
+  # STUB_JOURNAL_UNIT, when set, only for that unit.
+  -u) if [ -n "${STUB_JOURNAL_U:-}" ] && { [ -z "${STUB_JOURNAL_UNIT:-}" ] || [ "${2:-}" = "$STUB_JOURNAL_UNIT" ]; }; then cat "$STUB_JOURNAL_U"; fi ;;
+  # (1.3.15, SSH sign-ins) -q --no-pager -o short-unix --since @<epoch> <matches>: STUB_SSHLOG (a file, short-unix
+  # lines); its lines before --since are left out, as journald does. Without it, no journal (it fails). A line
+  # starting "FAKE|" is one another program sent with sshd's tag (logger -t sshd, as a user): journald gives it for
+  # -t sshd (the tag), never for matches on what journald itself knows of the sender (_UID=0 with _COMM= or
+  # _SYSTEMD_UNIT=).
+  -q) [ -n "${STUB_SSHLOG:-}" ] || exit 1
+      since=$(printf '%s\n' "$*" | sed -n 's/.*--since @\([0-9]*\).*/\1/p')
+      case " $* " in *" _UID=0 "*) own=1 ;; *) own=0 ;; esac
+      awk -v s="${since:-0}" -v own="$own" '{ f = 0; if (substr($0, 1, 5) == "FAKE|") { f = 1; $0 = substr($0, 6) }
+        if (f && own) next; split($1, p, "."); if (p[1] + 0 >= s + 0) print }' "$STUB_SSHLOG" ;;
+  *) exit 1 ;;
+esac

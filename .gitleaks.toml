@@ -1,0 +1,71 @@
+# gitleaks (https://github.com/gitleaks/gitleaks) reads this file from the repository's root: its default rules, plus
+# an allowlist for findings that were reviewed and aren't secrets. Each entry is narrow: one file, one rule and the
+# shape of the one line, so a new secret anywhere, these files included, is still caught.
+#   gitleaks detect --no-git --source . --redact
+# (A finding's "line" can start with a line break, so the line patterns start with \s* rather than at ^ alone.)
+
+[extend]
+useDefault = true
+
+# Public key: the release key's public half, which checks signed releases.
+[[allowlists]]
+description = "release public key: watcher/release-config.json"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)watcher/release-config\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"key": "[A-Za-z0-9+/_=-]+"''']
+
+# Public key: the same public half, carried by the helper to check its own updates.
+[[allowlists]]
+description = "release public key: RELEASE_KEYS in the helper and its installer"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)helper/(pingaling-helper|install\.sh)$''']
+regexTarget = "line"
+regexes = ['''^\s*RELEASE_KEYS="''']
+
+# Test vectors: the relay's ticket and seal vectors (made for the tests; no relay signs with them).
+[[allowlists]]
+description = "test vectors: VECTOR.key and SEAL.key in the relay's test harness"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)relay/test/harness\.mjs$''']
+regexTarget = "line"
+regexes = ['''^\s*key: "[A-Za-z0-9_-]{43}",$''']
+
+# Test vector: a made-up Apple JWS whose signature is the word "signature".
+[[allowlists]]
+description = "test vector: a fake JWS in the relay's route tests"
+targetRules = ["jwt"]
+condition = "AND"
+paths = ['''(^|/)relay/test/routes\.test\.mjs$''']
+regexTarget = "line"
+regexes = ['''\.c2lnbmF0dXJl";$''']
+
+# Fixture: the demo server's made-up WireGuard config.
+[[allowlists]]
+description = "fixture: made-up WireGuard keys in the helper's tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)helper/test/fixtures/wireguard/wg[0-9]\.conf$''']
+regexTarget = "line"
+regexes = ['''^\s*(PrivateKey|PresharedKey) = ''']
+
+# Fixture: a made-up place key in a recorded API answer.
+[[allowlists]]
+description = "fixture: geo.json's made-up key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)watcher/test/fixtures/api-v1/geo\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"key": "[0-9a-f]{16}",?$''']
+
+# Fixture: a made-up Gotify token in the watcher's tests.
+[[allowlists]]
+description = "fixture: the harness's made-up Gotify token"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)watcher/test/harness\.mjs$''']
+regexTarget = "line"
+regexes = ['''^\s*const GO_TOKEN = "As3cr3tGOTIFYx\.y";$''']

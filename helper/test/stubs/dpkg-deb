@@ -1,0 +1,22 @@
+#!/bin/bash
+# Test stand-in for dpkg-deb (1.3.16, the new release's own config check).
+#   -x <file.deb> <dir>   unpacks the made-up package: <dir>/usr/bin/headscale, a program whose version is the
+#                         package's "headscale-deb X" line and whose configtest / check config is the made-up
+#                         release's (STUB_CONFIGTEST_FAIL: its error line, or a file of its output; exit 1), logged in configtest.argv with
+#                         the HEADSCALE_ overrides it was given (configtest.env). STUB_DPKG_DEB_FAIL=1 fails it.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/dpkg-deb.argv"
+[ "${1:-}" = -x ] || exit 1
+[ "${STUB_DPKG_DEB_FAIL:-}" != 1 ] || { echo "dpkg-deb: error: not a Debian format archive" >&2; exit 2; }
+v=$(sed -n 's/^headscale-deb //p' "$2")
+mkdir -p "$3/usr/bin"
+cat > "$3/usr/bin/headscale" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "\$STUB_DIR/configtest.argv"
+env | grep '^HEADSCALE_' | sort >> "\$STUB_DIR/configtest.env"
+# (1.3.17) Its own policy check: STUB_POLCHECK_FAIL, a file of its output (exit 1).
+case "\$1 \$2" in "policy check" | "check policy") if [ -f "\${STUB_POLCHECK_FAIL:-}" ]; then cat "\$STUB_POLCHECK_FAIL" >&2; exit 1; fi; echo "Policy is valid"; exit 0 ;; esac
+if [ -f "\${STUB_CONFIGTEST_FAIL:-}" ]; then cat "\$STUB_CONFIGTEST_FAIL" >&2; exit 1; fi
+if [ -n "\${STUB_CONFIGTEST_FAIL:-}" ]; then printf '%s\n' "\$STUB_CONFIGTEST_FAIL" >&2; exit 1; fi
+echo v$v
+EOF
+chmod 755 "$3/usr/bin/headscale"

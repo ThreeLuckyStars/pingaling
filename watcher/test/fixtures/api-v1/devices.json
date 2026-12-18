@@ -1,0 +1,43 @@
+{
+  "source": "headscale",
+  "at": 1761300180000,
+  "nodes": [
+    {
+      "id": "4",
+      "name": "nas-garage",
+      "online": true,
+      "since": 1761290000000,
+      "lastSeen": 1761300170000,
+      "addresses": [
+        "100.64.0.4",
+        "fd7a:115c:a1e0::4"
+      ],
+      "exitNode": true,
+      "os": "linux",
+      "user": "alex",
+      "place": {
+        "city": "Ashby Glen",
+        "region": "CA",
+        "country": "US",
+        "lat": 36.40,
+        "lon": -120.40,
+        "isp": "Cable ISP",
+        "asn": 64496
+      },
+      "update": null,
+      "keyExpiry": 1792836000000,
+      "client": "1.88.3",
+      "udp": true,
+      "hardNat": false,
+      "ping": {
+        "ms": 38,
+        "via": "direct"
+      },
+      "derp": 12,
+      "relayName": "a Tailscale relay",
+      "exitVia": null,
+      "reconnects": 0,
+      "mothership": false
+    }
+  ]
+}

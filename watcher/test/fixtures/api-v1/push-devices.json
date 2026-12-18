@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "devices": [
+    {
+      "id": "6f1c2a9e-1111-4222-8333-944445555666",
+      "label": "iPhone",
+      "you": true
+    }
+  ]
+}

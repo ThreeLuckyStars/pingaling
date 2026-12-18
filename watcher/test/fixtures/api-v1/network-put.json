@@ -1,0 +1,21 @@
+{
+  "network": {
+    "kind": "headscale",
+    "address": "hs.example.net",
+    "name": "homelab",
+    "version": "0.29.5",
+    "keyStatus": "ok",
+    "keyExpiresAt": null
+  },
+  "state": {
+    "status": "up",
+    "devices": {
+      "total": 6,
+      "online": 5,
+      "exitNodes": {
+        "total": 2,
+        "online": 2
+      }
+    }
+  }
+}

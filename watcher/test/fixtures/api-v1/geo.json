@@ -1,0 +1,11 @@
+{
+  "server": {
+    "host": "hs.example.net"
+  },
+  "endpoints": [
+    {
+      "key": "3f9a0c4e1b7d2a65",
+      "ip": "203.0.113.7"
+    }
+  ]
+}

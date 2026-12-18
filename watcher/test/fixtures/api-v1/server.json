@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "server": {
+    "city": "Larkspire",
+    "region": "California",
+    "country": "US",
+    "lat": 35.85,
+    "lon": -118.70,
+    "source": "phone"
+  }
+}

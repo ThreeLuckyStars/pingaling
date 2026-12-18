@@ -1,0 +1,22 @@
+#!/bin/bash
+# Test stand-in for sysctl (1.3.8, server control): `-p <file>`, `-w key=value` and `--system` write PINGALING_HELPER_SYS/proc/sys
+# (STUB_SYSCTL_FAIL=1: refused; STUB_SYSCTL_IGNORE=<key>: says it took that key but the kernel keeps its old value).
+printf '%s\n' "$*" >> "${STUB_DIR:?}/sysctl.argv"
+[ "${STUB_SYSCTL_FAIL:-}" != 1 ] || { echo "sysctl: setting key \"net.ipv4.tcp_congestion_control\": No such file or directory" >&2; exit 255; }
+set_one() {
+  local k=${1%%=*} v=${1#*=}
+  k=$(printf '%s' "$k" | tr -d ' ') v=$(printf '%s' "$v" | sed 's/^ *//; s/ *$//')
+  [ "$k" != "${STUB_SYSCTL_IGNORE:-}" ] || return 0
+  mkdir -p "$(dirname "$PINGALING_HELPER_SYS/proc/sys/$(printf '%s' "$k" | tr . /)")"
+  printf '%s\n' "$v" > "$PINGALING_HELPER_SYS/proc/sys/$(printf '%s' "$k" | tr . /)"
+}
+case "${1:-}" in
+  -p) grep -vE '^[[:space:]]*(#|$)' "$2" | while IFS= read -r l; do set_one "$l"; done ;;
+  -w) set_one "$2" ;;
+  # --system: every sysctl.d file again, in name order (the server's own settings over Linux's defaults).
+  --system) for f in "$PINGALING_HELPER_SYS"/usr/lib/sysctl.d/*.conf "$PINGALING_HELPER_SYS"/etc/sysctl.d/*.conf; do
+      [ -f "$f" ] || continue
+      grep -vE '^[[:space:]]*(#|$)' "$f" | while IFS= read -r l; do set_one "$l"; done
+    done ;;
+  *) exit 1 ;;
+esac

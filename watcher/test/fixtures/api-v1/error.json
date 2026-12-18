@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "too_many",
+    "message": "Checked a moment ago.",
+    "retryAfter": 12
+  }
+}

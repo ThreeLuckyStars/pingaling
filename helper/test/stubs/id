@@ -1,0 +1,9 @@
+#!/bin/bash
+# Test stand-in for id: root. (1.3.23) A user's groups, `id -Gn -- <user>` and `id -gn -- <user>`: STUB_ID_GROUPS
+# (its own first, "," between), for any user, when set.
+case "${1:-}" in
+  -u) echo 0 ;;
+  -Gn) [ -n "${STUB_ID_GROUPS:-}" ] || exec /usr/bin/id "$@"; echo "$STUB_ID_GROUPS" | tr , ' ' ;;
+  -gn) [ -n "${STUB_ID_GROUPS:-}" ] || exec /usr/bin/id "$@"; echo "${STUB_ID_GROUPS%%,*}" ;;
+  *) exec /usr/bin/id "$@" ;;
+esac

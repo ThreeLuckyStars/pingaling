@@ -1,0 +1,20 @@
+#!/bin/sh
+# python3 with PyYAML, for the relay-map check (1.3.23, PINGALING_HELPER_PY): run as `py-yaml -I -c <code> <file>`.
+# STUB_PY=noyaml: no PyYAML here (3). A line with BROKEN in the file: YAML that doesn't parse there (its line, 1). A
+# line with DUPANCHOR: an anchor named twice, which PyYAML turns away (no word, 4). A region key in quotes, in a flow
+# mapping on the regions: line or as one of the keys under it (as the walk of the composed tree finds it): qkey|K|L,
+# 5, L the file's line it's on (1.3.25). Anything else parses (0). Its arguments: STUB_DIR/py.argv (the code left out).
+eval "f=\${$#}"
+printf '%s %s\n' "$1" "$f" >> "$STUB_DIR/py.argv"
+[ "${STUB_PY:-}" != noyaml ] || exit 3
+n=$(grep -n BROKEN "$f" | head -n 1 | cut -d: -f1)
+if [ -n "$n" ]; then echo "$n"; exit 1; fi
+! grep -q DUPANCHOR "$f" || exit 4
+k=$(awk -v q="'" '
+  function key(s, c) { c = substr(s, 1, 1); if (c != "\"" && c != q) return 0; s = substr(s, 2); sub("[\"" q "].*", "", s); print s "|" NR; return 1 }
+  /^regions:[ ]*[{]/ { s = $0; sub(/^regions:[ ]*[{][ ]*/, "", s); if (key(s)) exit; next }
+  /^regions:[ ]*$/ { r = 1; ind = -1; next }
+  r && /^[^ ]/ { r = 0 }
+  r && NF { i = match($0, /[^ ]/) - 1; if (ind < 0) ind = i; if (i == ind && key(substr($0, i + 1))) exit }' "$f")
+if [ -n "$k" ]; then echo "qkey|$k"; exit 5; fi
+exit 0

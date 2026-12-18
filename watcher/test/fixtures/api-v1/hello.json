@@ -1,0 +1,34 @@
+{
+  "app": "pingaling-watcher",
+  "api": 1,
+  "apiMin": 1,
+  "version": "1.0.3",
+  "schema": 3,
+  "build": "4f1c9e2a",
+  "host": "cloudflare",
+  "install": "app",
+  "id": "w_7hK2pQx9LmB3vYc1dT0aRe",
+  "name": "homelab",
+  "edition": "public",
+  "network": {
+    "kind": "headscale",
+    "configured": true
+  },
+  "image": null,
+  "addresses": null,
+  "site": null,
+  "capabilities": {
+    "email": false,
+    "webPush": false,
+    "bark": false,
+    "helper": false,
+    "update": "cloudflare"
+  },
+  "helper": {
+    "version": "1.0.1",
+    "at": 1761234567000
+  },
+  "problems": [],
+  "paused": [],
+  "time": 1761300000000
+}

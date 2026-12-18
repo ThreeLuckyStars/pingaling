@@ -1,0 +1,108 @@
+# Every push and pull request: the build, every test suite, the Docker image and the scrub. (ShellCheck has its own
+# workflow, shellcheck.yml, so it has its own badge.)
+# On main, where each commit is a signed release, also: the signatures verify and the committed bundle is this source.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The one build tool: Cloudflare's bundler, run as a dry run (nothing is uploaded, no account needed).
+  WRANGLER_VERSION: 4.97.0
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  watcher:
+    name: watcher (build, harness, node, release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g "wrangler@${WRANGLER_VERSION}"
+      - name: Build (unsigned)
+        run: node watcher/scripts/build.mjs
+      - name: Harness
+        run: node watcher/test/harness.mjs
+      - name: Docker launcher tests
+        run: node --test watcher/node/test/*.test.mjs
+      - name: Release signing tests
+        run: node watcher/test/release.mjs
+      - name: Scrub (the public terms)
+        run: node watcher/scripts/scrub.mjs watcher/dist/watcher.js helper/pingaling-helper helper/install.sh
+
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test test/*.test.mjs
+        working-directory: relay
+
+  helper:
+    name: helper (run.sh, digests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Address digests match the watcher's
+        run: node helper/test/digest.mjs
+      - name: The helper's suite (stubs on PATH; nothing touches this runner)
+        run: bash helper/test/run.sh
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image from the committed bundle
+        run: docker build -f node/Dockerfile -t pingaling-watcher:ci .
+        working-directory: watcher
+
+  release:
+    name: release (signatures, same bytes)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # macOS: the helper's gzip header carries the building OS's byte, and releases are built on macOS.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g "wrangler@${WRANGLER_VERSION}"
+      - name: The signatures verify
+        run: |
+          node --input-type=module -e '
+          import fs from "node:fs"; import crypto from "node:crypto";
+          import { verify, KIND } from "./watcher/scripts/signature.mjs";
+          const read = (f) => fs.readFileSync(f), sig = (f) => read(f).toString().trim();
+          const m = read("watcher/dist/manifest.json"), man = JSON.parse(m);
+          const ok = [
+            ["manifest", !!verify(KIND.manifest, m, sig("watcher/dist/manifest.json.sig"))],
+            ["watcher.js", crypto.createHash("sha256").update(read("watcher/dist/watcher.js")).digest("hex") === man.sha256],
+            ["helper", !!verify(KIND.helper, read("helper/pingaling-helper"), sig("helper/pingaling-helper.sig"))],
+          ];
+          for (const [what, good] of ok) console.log(`${what}: ${good ? "ok" : "FAILED"}`);
+          process.exit(ok.every(([, good]) => good) ? 0 : 1);'
+      - name: The committed bundle is this source
+        run: |
+          node watcher/scripts/build.mjs
+          git diff --exit-code -- watcher/dist/watcher.js watcher/src/generated

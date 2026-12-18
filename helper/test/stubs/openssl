@@ -1,0 +1,15 @@
+#!/bin/bash
+# Test stand-in for openssl. The helper's self-update needs OpenSSL 3.0 or
+# later (pkeyutl -rawin); a Mac's own /usr/bin/openssl is LibreSSL. So:
+#   STUB_OPENSSL      the real OpenSSL 3 to run (the tests find one); unset: no openssl
+#   STUB_OPENSSL_OLD  set: an OpenSSL 1.1.1 that only answers `version`
+# Every call is logged in STUB_DIR/openssl.argv.
+set -u
+[ -z "${STUB_DIR:-}" ] || printf '%s\n' "$*" >> "$STUB_DIR/openssl.argv"
+if [ -n "${STUB_OPENSSL_OLD:-}" ]; then
+  if [ "${1:-}" = version ]; then echo "OpenSSL 1.1.1w  11 Sep 2023"; exit 0; fi
+  echo "openssl stub: 1.1.1 has no pkeyutl -rawin" >&2
+  exit 1
+fi
+[ -n "${STUB_OPENSSL:-}" ] || { echo "openssl stub: not installed" >&2; exit 127; }
+exec "$STUB_OPENSSL" "$@"

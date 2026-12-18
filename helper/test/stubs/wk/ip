@@ -1,0 +1,10 @@
+#!/bin/bash
+# Test stand-in for ip (Wake, helper 1.3.18), on PATH only in its tests (test/run.sh WKP).
+#   STUB_IP_ADDR   a file: what `ip -4 -o addr show` prints
+#   STUB_IP_NEIGH  a file: what `ip -4 neigh show` prints
+printf '%s\n' "$*" >> "${STUB_DIR:?}/ip.argv"
+case "$*" in
+  *addr*) [ -z "${STUB_IP_ADDR:-}" ] || cat "$STUB_IP_ADDR" ;;
+  *neigh*) [ -z "${STUB_IP_NEIGH:-}" ] || cat "$STUB_IP_NEIGH" ;;
+  *) exit 1 ;;
+esac

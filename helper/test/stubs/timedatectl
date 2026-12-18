@@ -1,0 +1,10 @@
+#!/bin/bash
+# Test stand-in for timedatectl (1.3.4, the clock): `show -p NTP -p NTPSynchronized` says NTP=STUB_NTP and
+# NTPSynchronized=STUB_NTP_SYNC (yes or no); without STUB_NTP it fails, as without systemd, so the report carries no clock.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/timedatectl.argv"
+case "$*" in
+  "show -p NTP -p NTPSynchronized")
+    [ -n "${STUB_NTP:-}" ] || { echo "System has not been booted with systemd as init system (PID 1). Can't operate." >&2; exit 1; }
+    printf 'NTP=%s\nNTPSynchronized=%s\n' "$STUB_NTP" "${STUB_NTP_SYNC:-yes}" ;;
+  *) exit 1 ;;
+esac

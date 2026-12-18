@@ -1,0 +1,8 @@
+
+curl.x86_64                        8.6.0-10.fc40                updates
+libcurl.x86_64                     8.6.0-10.fc40                updates
+openssl-libs.x86_64                1:3.2.2-9.fc40               updates
+tzdata.noarch                      2024b-1.fc40                 updates
+Obsoleting Packages
+grub2-tools.x86_64                 1:2.12-4.fc40                updates
+    grub2-tools.x86_64             1:2.12-3.fc40                @updates

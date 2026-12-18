@@ -1,0 +1,8 @@
+#!/bin/bash
+# Test stand-in for ss (1.3.4, open ports): -tulnpH prints STUB_SS (a file of `ss -tulnpH` lines, the program
+# in the last column); without it it fails, as on a server without ss's netlink access, so the report carries no ports.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/ss.argv"
+case "$*" in
+  -tulnpH) [ -n "${STUB_SS:-}" ] || exit 1; cat "$STUB_SS" ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Test stand-in for chown, on PATH only for the config check as headscale's own user: the tests don't run as
+# root, so it only logs its arguments (STUB_DIR/chown.argv) and leaves the files as they are. STUB_CHOWN_FAIL=1 fails it.
+echo "$*" >> "${STUB_DIR:?}/chown.argv"
+[ "${STUB_CHOWN_FAIL:-}" != 1 ] || { echo "chown: invalid user" >&2; exit 1; }
+exit 0

@@ -1,0 +1,10 @@
+{
+  "name": "pingaling-relay",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Pingaling's stateless push relay (Cloudflare Worker). No dependencies.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

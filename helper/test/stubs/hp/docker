@@ -1,0 +1,140 @@
+#!/bin/bash
+# Test stand-in for docker with Headplane beside headscale (helper 1.3.15), on PATH only in its tests (test/run.sh HPP).
+# Its containers and images live in STUB_DIR/hp, from:
+#   STUB_HP_CTRS    a file, one container a line: name|compose service|image reference|image id|state
+#   STUB_HP_IMAGES  a file, one image a line: reference|id (the images this machine has)
+#   STUB_HP_REG     a file, one "reference id" a line: what a pull of that reference gets (else: manifest unknown)
+#   STUB_HP_PROJ    the compose project (homelab); STUB_HP_DIR its folder; STUB_HP_FILES its files (comma-separated)
+#   STUB_HP_NOCOMPOSE=1  started with docker run (no compose labels); STUB_HP_K8S=1  a Kubernetes pod's
+#   STUB_HP_PODMAN=1     this is Podman's docker-compatible CLI
+#   STUB_HP_CTR     Headplane's container (headplane); STUB_HP_MOUNTS its mounts, "host|container" each, ";" between
+#   STUB_HP_LABEL   its image's org.opencontainers.image.version label
+#   STUB_HP_HEALTH  Docker's health check: healthy (the default), none (no health check), starting, unhealthy
+#   STUB_HP_UP_FAIL=1  `compose up` fails; STUB_HP_CRASH_ID  an image id whose container keeps restarting
+#   STUB_HP_MIGRATE  a file (Headplane's data) the image STUB_HP_BAD_ID changes as it starts (a migration)
+#   STUB_HP_DOWN_AFTER_UP=1  after any `compose up`, Headplane never answers again (STUB_DIR/hp/down)
+#   STUB_HP_STOP_FAIL=1  `compose stop` fails
+#   STUB_HP_PLANT   "<path>|<target>": the image STUB_HP_BAD_ID, as it starts, leaves a link at <path>
+#                   to <target> (a taken-over container's doing)
+#   STUB_CTR_ROOT   a folder that stands in for its container's / (`exec <name> cat <path>`)
+#   STUB_HP_INSPECT_RC  (1.3.24) the report's look at Headplane (hpl) fails with this exit code and no words, as
+#                   `timeout` ends a docker that doesn't answer (124)
+# `compose up -d [--force-recreate] --no-deps <service>`: the service's container runs the image its compose file names
+# (by the images it has, tags included); `compose stop <service>` stops it. Everything is logged in docker.argv;
+# compose up and stop in hpcompose.argv, pulls in hppull.argv, tags in hptag.argv.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/docker.argv"
+D=$STUB_DIR/hp
+mkdir -p "$D"
+[ -e "$D/ctrs" ] || cp "${STUB_HP_CTRS:-/dev/null}" "$D/ctrs"
+[ -e "$D/images" ] || cp "${STUB_HP_IMAGES:-/dev/null}" "$D/images"
+HPC=${STUB_HP_CTR:-headplane}
+field() { awk -F'|' -v n="$1" -v k="$2" '$1 == n { print $k; exit }' "$D/ctrs"; }
+img_id() { awk -F'|' -v r="$1" '$1 == r { id = $2 } END { if (id != "") print id; else exit 1 }' "$D/images"; }
+# A reference as Docker reads it: no tag is latest.
+full() { case "${1##*/}" in *:* | *@*) printf '%s' "$1" ;; *) printf '%s:latest' "$1" ;; esac; }
+set_ctr() {   # set_ctr <name> <ref> <id> <state>
+  awk -F'|' -v OFS='|' -v n="$1" -v r="$2" -v i="$3" -v s="$4" '$1 == n { $3 = r; $4 = i; $5 = s } { print }' "$D/ctrs" > "$D/ctrs.new" && mv "$D/ctrs.new" "$D/ctrs"
+}
+case "${1:-}" in
+  --version) if [ "${STUB_HP_PODMAN:-}" = 1 ]; then echo "podman version 5.2.3"; else echo "Docker version 29.9.3, build 0a1b2c3"; fi ;;
+  version) echo "29.9.3" ;;
+  info) echo "/var/lib/docker" ;;
+  ps)
+    case "$*" in
+      *'{{.Names}}|{{.Image}}'*) awk -F'|' '$5 == "running" || $5 == "restarting" { print $1 "|" $3 }' "$D/ctrs" ;;
+      *'{{.ID}} {{.Image}}'* | *'{{.Names}} {{.Image}}'*) awk -F'|' '$5 == "running" || $5 == "restarting" { print $1 " " $3 }' "$D/ctrs" ;;
+      *-aq*) ;;
+      *) awk -F'|' '$5 == "running" { print $1 }' "$D/ctrs" ;;
+    esac ;;
+  pull)
+    r=$(full "${!#}")
+    printf '%s\n' "$r" >> "$STUB_DIR/hppull.argv"
+    id=$(awk -v r="$r" '$1 == r { print $2; exit }' "${STUB_HP_REG:-/dev/null}")
+    [ -n "$id" ] || { echo "Error response from daemon: manifest for $r not found: manifest unknown" >&2; exit 1; }
+    printf '%s|%s\n' "$r" "$id" >> "$D/images"
+    echo "Status: Downloaded newer image for $r" ;;
+  tag)
+    printf '%s %s\n' "$2" "$3" >> "$STUB_DIR/hptag.argv"
+    case "$2" in sha256:*) id=$2 ;; *) id=$(img_id "$(full "$2")") || { echo "Error: No such image: $2" >&2; exit 1; } ;; esac
+    printf '%s|%s\n' "$(full "$3")" "$id" >> "$D/images" ;;
+  image)
+    r=${!#}
+    case "$*" in
+      *'{{.Id}}'*) img_id "$(full "$r")" || { echo "Error: No such image: $r" >&2; exit 1; } ;;
+      *RepoTags*) awk -F'|' -v i="$r" '$2 == i { print $1 }' "$D/images" | sort -u | tr '\n' ' ' | sed 's/ $//'; echo ;;
+      *) exit 1 ;;
+    esac ;;
+  exec)
+    # a file read inside the container: `exec <name> cat <path>`.
+    case "$*" in "exec $HPC cat /"*) [ -n "${STUB_CTR_ROOT:-}" ] && [ -r "$STUB_CTR_ROOT$4" ] && exec cat "$STUB_CTR_ROOT$4" ;; esac
+    exit 1 ;;
+  logs) echo "2026-12-02T09:14:07Z ERROR [headplane] could not load the configuration: server.cookie_secret must be 32 characters" ;;
+  inspect)
+    n=${!#}
+    [ -n "$(field "$n" 1)" ] || { echo "Error: No such object: $n" >&2; exit 1; }
+    st=$(field "$n" 5); id=$(field "$n" 4); ref=$(field "$n" 3); svc=$(field "$n" 2)
+    if [ -n "${STUB_HP_CRASH_ID:-}" ] && [ "$id" = "$STUB_HP_CRASH_ID" ] && [ "$st" = running ]; then st=restarting; fi
+    proj=${STUB_HP_PROJ-homelab} files=${STUB_HP_FILES:-} dir=${STUB_HP_DIR:-}
+    if [ "${STUB_HP_NOCOMPOSE:-}" = 1 ]; then proj='' files='' dir='' svc=''; fi
+    k8s=''; [ "${STUB_HP_K8S:-}" != 1 ] || k8s=headplane-0
+    h=${STUB_HP_HEALTH:-healthy}; [ "$h" != none ] || h=''
+    [ "$st" = running ] || h=''
+    case "$*" in
+      *'com.docker.compose.project.working_dir'*)
+        lb() { if [ -n "$1" ]; then printf '%s' "$1"; else printf '<no value>'; fi; }
+        printf '%s|%s|%s|%s|%s|%s\n' "$(lb "$proj")" "$(lb "$dir")" "$(lb "$files")" "$(lb "$svc")" "$(lb "$k8s")" "$id" ;;
+      *'{{.State.Status}}|{{.State.Restarting}}|{{.Image}}'*) printf '%s|%s|%s|%s\n' "$st" "$([ "$st" = restarting ] && echo true || echo false)" "$id" "$h" ;;
+      # The report's `hpl` (1.3.16): its state, restarting, exit code (STUB_HP_EXIT, 0) and health.
+      *'{{.State.Status}}|{{.State.Restarting}}|{{.State.ExitCode}}|'*) [ -z "${STUB_HP_INSPECT_RC:-}" ] || exit "$STUB_HP_INSPECT_RC"; printf '%s|%s|%s|%s\n' "$st" "$([ "$st" = restarting ] && echo true || echo false)" "${STUB_HP_EXIT:-0}" "$h" ;;
+      *Mounts*) [ "$n" != "$HPC" ] || printf '%s\n' "${STUB_HP_MOUNTS:-}" | tr ';' '\n' ;;
+      *NetworkSettings*) echo "172.31.0.5 " ;;
+      *image.version*) [ "$n" != "$HPC" ] || printf '%s\n' "${STUB_HP_LABEL:-}" ;;
+      *'{{.Config.Image}}'*) echo "$ref" ;;
+      *) exit 1 ;;
+    esac ;;
+  compose)
+    shift
+    files=''
+    while [ $# -gt 0 ]; do
+      case "$1" in -f) files="$files $2"; shift 2 ;; -p) shift 2 ;; *) break ;; esac
+    done
+    case "${1:-}" in
+      version) echo "Docker Compose version v2.40.0" ;;
+      up)
+        printf '%s\n' "$*" >> "$STUB_DIR/hpcompose.argv"
+        [ "${STUB_HP_UP_FAIL:-}" != 1 ] || { echo "Error response from daemon: driver failed programming external connectivity" >&2; exit 1; }
+        shift
+        while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do shift; done
+        for s in "$@"; do
+          ref=''
+          for f in $files; do
+            ref=$(awk -v svc="$s" '
+              function ind(x) { match(x, /[^ ]/); return RSTART - 1 }
+              /^services:[[:space:]]*$/ { in_s = 1; next }
+              in_s && /^[^ #]/ { in_s = 0 }
+              in_s && !blk && $0 ~ ("^[ ]+" svc ":[[:space:]]*$") { blk = 1; bi = ind($0); next }
+              blk && $0 !~ /^[[:space:]]*(#|$)/ && ind($0) <= bi { blk = 0 }
+              blk && /^[ ]+image:/ { v = $0; sub(/^[ ]+image:[[:space:]]*/, "", v); gsub(/["\047]/, "", v); print v; exit }' "$f")
+            [ -z "$ref" ] || break
+          done
+          n=$(awk -F'|' -v s="$s" '$2 == s { print $1; exit }' "$D/ctrs")
+          [ -n "$n" ] && [ -n "$ref" ] || { echo "no such service: $s" >&2; exit 1; }
+          id=$(img_id "$(full "$ref")") || { echo "Error: No such image: $ref" >&2; exit 1; }
+          set_ctr "$n" "$ref" "$id" running
+          [ "${STUB_HP_DOWN_AFTER_UP:-}" != 1 ] || : > "$D/down"
+          if [ "$n" = "$HPC" ] && [ -n "${STUB_HP_MIGRATE:-}" ] && [ "$id" = "${STUB_HP_BAD_ID:-}" ]; then echo "migrated by the new version" >> "$STUB_HP_MIGRATE"; fi
+          if [ "$n" = "$HPC" ] && [ -n "${STUB_HP_PLANT:-}" ] && [ "$id" = "${STUB_HP_BAD_ID:-}" ]; then rm -f "${STUB_HP_PLANT%%|*}"; ln -s "${STUB_HP_PLANT#*|}" "${STUB_HP_PLANT%%|*}"; fi
+        done ;;
+      stop)
+        printf '%s\n' "$*" >> "$STUB_DIR/hpcompose.argv"
+        [ "${STUB_HP_STOP_FAIL:-}" != 1 ] || { echo "Error response from daemon: cannot stop container: permission denied" >&2; exit 1; }
+        shift
+        for s in "$@"; do
+          n=$(awk -F'|' -v s="$s" '$2 == s { print $1; exit }' "$D/ctrs")
+          [ -z "$n" ] || set_ctr "$n" "$(field "$n" 3)" "$(field "$n" 4)" exited
+        done ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 0 ;;
+esac
+exit 0

@@ -1,0 +1,37 @@
+pingaling watcher image: third-party notices
+
+The pingaling watcher's own code is under LICENSE (Three Lucky Stars). This
+image also carries the software below. The base image's Debian packages keep
+their own notices in /usr/share/doc.
+
+Node.js
+  MIT License. Copyright Node.js contributors. All rights reserved.
+  The full text, with the licenses of the libraries built into Node.js, is in
+  licenses/node-LICENSE.txt (Node.js v24.22.1's LICENSE file).
+
+SQLite (built into Node.js as node:sqlite)
+  Public domain. The SQLite authors disclaim copyright to its source code:
+  https://www.sqlite.org/copyright.html
+
+Michroma
+  SIL Open Font License 1.1. Copyright 2011 The Michroma Project Authors.
+  Full text: licenses/Michroma-OFL.txt
+
+Chakra Petch
+  SIL Open Font License 1.1. Copyright 2018 The Chakra Petch Project Authors.
+  Full text: licenses/ChakraPetch-OFL.txt
+
+VPN network list (packed into the watcher, bundle/watcher.js)
+  From X4BNet lists_vpn, https://github.com/X4BNet/lists_vpn
+  MIT License. Copyright (c) 2026 X4B (Mathew Heard).
+  Full text: licenses/lists_vpn-LICENSE.txt
+  IP address data powered by IPLocate.io (https://www.iplocate.io), under
+  CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  Changed by pingaling: ranges only, packed as start address and prefix
+  length. The packed list is shared under CC BY-SA 4.0.
+
+QR Code generator library (adapted in qr.mjs)
+  MIT License. Copyright (c) Project Nayuki.
+  https://www.nayuki.io/page/qr-code-generator-library
+  The pair command's QR code is drawn by qr.mjs, condensed from this library.
+  Its copyright and permission notice are kept in full at the top of qr.mjs.

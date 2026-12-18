@@ -1,0 +1,19 @@
+#!/bin/sh
+# yq, for the relay-map check (1.3.25, PINGALING_HELPER_YQ): `yq --version`, and `yq eval . <file>` as mikefarah's
+# yq 4 runs it. STUB_YQ=v3: says it's yq 3 (mikefarah's, older); STUB_YQ=python: the Python yq's version line. A line
+# with V3ERR in the file: yaml.v3's error at that line (1); one with YQODD: an error that isn't the parser's (1).
+# Anything else: the file out (0). Its arguments: STUB_DIR/yq.argv.
+printf '%s\n' "$*" >> "$STUB_DIR/yq.argv"
+if [ "${1:-}" = --version ]; then
+  case "${STUB_YQ:-}" in
+    v3) echo 'yq version 3.4.1' ;;
+    python) echo 'yq 3.4.3' ;;
+    *) echo 'yq (https://github.com/mikefarah/yq/) version v4.45.4' ;;
+  esac
+  exit 0
+fi
+eval "f=\${$#}"
+n=$(grep -n V3ERR "$f" | head -n 1 | cut -d: -f1)
+if [ -n "$n" ]; then echo "Error: bad file '$f': yaml: line $n: did not find expected key" >&2; exit 1; fi
+if grep -q YQODD "$f"; then echo "Error: open $f: too many open files" >&2; exit 1; fi
+cat -- "$f"

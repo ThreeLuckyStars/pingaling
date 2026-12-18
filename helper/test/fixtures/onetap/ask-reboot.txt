@@ -1,0 +1,7 @@
+pingaling-action-v1
+helper=3f9c1a7e5d20b864
+id=8c41d2e09a7b3f15
+kind=reboot
+to=-
+iat=1794571200
+exp=1794572100

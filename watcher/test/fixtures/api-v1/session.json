@@ -1,0 +1,11 @@
+{
+  "cookie": {
+    "name": "pl_session",
+    "value": "eyJkIjoiNmYxYyJ9.c2ln",
+    "path": "/",
+    "maxAge": 2592000,
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "Lax"
+  }
+}

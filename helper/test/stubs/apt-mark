@@ -1,0 +1,5 @@
+#!/bin/bash
+# Test stand-in for apt-mark showhold (STUB_HOLD: held packages, space-separated).
+printf '%s\n' "$*" >> "${STUB_DIR:?}/apt-mark.argv"
+[ "$*" = showhold ] || { echo "apt-mark stub: unexpected $*" >> "$STUB_DIR/unexpected"; exit 1; }
+for p in ${STUB_HOLD:-}; do echo "$p"; done

@@ -1,0 +1,157 @@
+#!/bin/bash
+# Test stand-in for systemctl: logs every call.
+#   STUB_HS_ACTIVE  0 when the headscale unit isn't running
+#   STUB_HS_STATE   what `is-active headscale` says (active; inactive when STUB_HS_ACTIVE=0)
+#   STUB_FAILED     failed units, comma-separated, for `list-units --state=failed`
+#   STUB_HS_STOP_FAILS  1: `stop headscale` says it worked but headscale keeps running
+#   STUB_HS_START_FAILS once: (1.3.8) the first `start headscale` fails (headscale stays down), the next ones work
+#   STUB_SIGNAL_ON_STOP  TERM or HUP: sent to the helper as headscale stops (a kill, a closed SSH session)
+#   STUB_SIGNAL_ON_RESTART  the same, as `restart headscale` runs (Roll back the access rules)
+#   STUB_REBOOT_FAIL    1: `reboot` is refused (1.3)
+#   STUB_ON_STOP, STUB_ON_START  a script run as `stop headscale` or `start headscale` does: a link planted
+#                       then, as anyone with headscale's own user could
+#   (1.3.9) caddy and nginx: STUB_PX_DOWN=1 (down), STUB_PX_DOWN_AFTER=1 (down once apt-get installed one), STUB_PX_BAD
+#   (a version, x.y.z: down while it's the one installed, STUB_DIR/px.<name>); `restart caddy|nginx` logged
+#   (STUB_PX_RESTART_FAIL=1: refused). A failed service restarted: STUB_FAILED's units read "failed" until
+#   `restart -- <unit>` (STUB_RS_RESTART_FAIL=1: refused), then STUB_RS_AFTER (active; or failed, inactive,
+#   activating), NRestarts counting up each look with STUB_RS_LOOP=1, Type STUB_RS_TYPE (simple), Result
+#   STUB_RS_RESULT (success); any other unit STUB_RS_STATE (inactive). `enable --now apt-daily.timer
+#   apt-daily-upgrade.timer` enables them (STUB_TIMER_FAIL=1: it doesn't).
+# Once stopped or started, `is-active headscale` follows that (STUB_DIR/hs.active), as dpkg's postinst does too.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/systemctl.argv"
+case "$*" in
+  "reset-failed -- "*) ;;
+  # (1.3.8, server control) a service's main process: STUB_MAINPID ("headscale=4242,caddy=4343"); 0 for none.
+  "show -p MainPID --value "*) v=$(printf ',%s,' "${STUB_MAINPID:-}" | sed -n "s/.*,${!#}=\([0-9]*\),.*/\1/p"); echo "${v:-0}" ;;
+  "restart -- "*)
+    u=${!#}
+    [ "${STUB_RS_RESTART_FAIL:-}" != 1 ] || { echo "Job for $u failed because the control process exited with error code." >&2; exit 1; }
+    # STUB_RS_RESTART_FAIL=slow: the restart command's time runs out with the unit still starting.
+    if [ "${STUB_RS_RESTART_FAIL:-}" = slow ]; then : > "$STUB_DIR/rs.$u"; echo "Terminated" >&2; exit 124; fi
+    : > "$STUB_DIR/rs.$u" ;;
+  "is-active -- "*)
+    u=${!#}
+    if [ -e "$STUB_DIR/rs.$u" ]; then st=${STUB_RS_AFTER:-active}
+    elif printf ',%s,' "${STUB_FAILED:-}" | grep -qF ",$u,"; then st=failed
+    else st=${STUB_RS_STATE:-inactive}; fi
+    echo "$st"
+    [ "$st" = active ] || exit 3 ;;
+  "show -p NRestarts --value -- "*)
+    if [ "${STUB_RS_LOOP:-}" = 1 ]; then n=$(( $(cat "$STUB_DIR/rs.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STUB_DIR/rs.n"; echo "$n"; else echo 0; fi ;;
+  "show -p Type --value -- "*) echo "${STUB_RS_TYPE:-simple}" ;;
+  # (1.3.10, Flaky device) when each unit last became active, in microseconds since the boot: STUB_ACTIVE_MONO
+  # ("caddy=99970000000,headscale=1000000"); 0 for any other (not running, or no such unit). A blank line between units.
+  "show -p ActiveEnterTimestampMonotonic --value "*)
+    shift 4
+    for u in "$@"; do v=$(printf ',%s,' "${STUB_ACTIVE_MONO:-}" | sed -n "s/.*,$u=\([0-9]*\),.*/\1/p"); printf '%s\n\n' "${v:-0}"; done ;;
+  "show -p Result --value -- "*) echo "${STUB_RS_RESULT:-success}" ;;
+  # (1.3.8, another backup) a service's last end, in microseconds since the boot: STUB_EXIT_MONO ("x.service=123,…"); 0
+  # for any other.
+  "show -p ExecMainExitTimestampMonotonic --value -- "*)
+    u=${!#}; v=$(printf ',%s,' "${STUB_EXIT_MONO:-}" | sed -n "s/.*,$u=\([0-9]*\),.*/\1/p"); echo "${v:-0}" ;;
+  "restart caddy" | "restart nginx") [ "${STUB_PX_RESTART_FAIL:-}" != 1 ] || exit 1 ;;
+  *is-active*caddy | *is-active*nginx)
+    u=${!#}
+    if [ "${STUB_PX_DOWN:-}" = 1 ]; then exit 3; fi
+    if [ "${STUB_PX_DOWN_AFTER:-}" = 1 ] && [ -e "$STUB_DIR/px.installed" ]; then exit 3; fi
+    if [ -n "${STUB_PX_BAD:-}" ] && [ "$(sed 's/^[0-9]*://; s/-.*//' "$STUB_DIR/px.$u" 2>/dev/null)" = "$STUB_PX_BAD" ]; then exit 3; fi
+    case "$*" in *--quiet*) ;; *) echo active ;; esac ;;
+  # SSH's brute-force guard (1.3.9): active only for the one STUB_GUARD names.
+  # fail2ban's service running (the guard's put-back): STUB_F2B_ACTIVE=1 too.
+  *is-active*fail2ban) [ "${STUB_GUARD:-}" = fail2ban ] || [ "${STUB_F2B_ACTIVE:-}" = 1 ] || exit 3 ;;
+  *is-active*sshguard | *is-active*crowdsec) [ "${STUB_GUARD:-}" = "${!#}" ] || exit 3 ;;
+  # The brute-force guard: fail2ban enabled and restarted (STUB_F2B_RESTART_FAIL=1: refused).
+  "enable fail2ban") ;;
+  "restart fail2ban") [ "${STUB_F2B_RESTART_FAIL:-}" != 1 ] || exit 1 ;;
+  "enable --now apt-daily.timer apt-daily-upgrade.timer")
+    [ "${STUB_TIMER_FAIL:-}" != 1 ] || exit 1
+    printf 'apt-daily.timer\napt-daily-upgrade.timer\n' >> "$STUB_DIR/enabled" ;;
+  "stop headscale")
+    [ "${STUB_HS_STOP_FAILS:-0}" = 1 ] || echo 0 > "$STUB_DIR/hs.active"
+    [ -z "${STUB_ON_STOP:-}" ] || "$STUB_ON_STOP"
+    if [ -n "${STUB_SIGNAL_ON_STOP:-}" ] && [ ! -e "$STUB_DIR/signalled" ]; then
+      : > "$STUB_DIR/signalled"
+      p=$PPID
+      case "$(ps -o comm= -p "$p" 2>/dev/null)" in *timeout*) p=$(ps -o ppid= -p "$p" | tr -d ' ') ;; esac
+      kill -"$STUB_SIGNAL_ON_STOP" "$p"
+    fi ;;
+  "start headscale" | "restart headscale")
+    if [ "$*" = "start headscale" ] && [ -n "${STUB_ON_START:-}" ]; then "$STUB_ON_START"; fi
+    # (1.3.8) STUB_HS_START_FAILS=once: the first `start headscale` fails, and headscale stays down.
+    if [ "$*" = "start headscale" ] && [ "${STUB_HS_START_FAILS:-}" = once ] && [ ! -e "$STUB_DIR/start.failed" ]; then
+      : > "$STUB_DIR/start.failed"; echo "Job for headscale.service failed because the control process exited with error code." >&2; exit 1
+    fi
+    echo 1 > "$STUB_DIR/hs.active"
+    # STUB_SIGNAL_ON_RESTART: TERM or INT, sent to the helper as headscale restarts (once).
+    if [ "$*" = "restart headscale" ] && [ -n "${STUB_SIGNAL_ON_RESTART:-}" ] && [ ! -e "$STUB_DIR/signalled" ]; then
+      : > "$STUB_DIR/signalled"
+      p=$PPID
+      case "$(ps -o comm= -p "$p" 2>/dev/null)" in *timeout*) p=$(ps -o ppid= -p "$p" | tr -d ' ') ;; esac
+      kill -"$STUB_SIGNAL_ON_RESTART" "$p"
+    fi ;;
+  *is-active*headscale)
+    st=${STUB_HS_STATE:-active}
+    [ "${STUB_HS_ACTIVE:-1}" = 1 ] || st=inactive
+    if [ -e "$STUB_DIR/hs.active" ]; then
+      if [ "$(cat "$STUB_DIR/hs.active")" = 1 ]; then st=${STUB_HS_STATE:-active}; else st=inactive; fi
+    fi
+    case "$*" in *--quiet*) ;; *) echo "$st" ;; esac
+    [ "$st" = active ] || exit 3 ;;
+  # Docker (1.3.5): STUB_DOCKER_DOWN=1; STUB_DOCKER_DOWN_AFTER=1, once apt-get installed anything of Docker's; or a
+  # docker-ce of version STUB_DK_BAD (x.y.z: it installs, and never comes up).
+  *is-active*docker)
+    if [ "${STUB_DOCKER_DOWN:-}" = 1 ]; then exit 3; fi
+    if [ "${STUB_DOCKER_DOWN_AFTER:-}" = 1 ] && [ -e "$STUB_DIR/dk.installed" ]; then exit 3; fi
+    if [ -n "${STUB_DK_BAD:-}" ] && grep -Eq "^docker-ce=([0-9]+:)?${STUB_DK_BAD}-" "$STUB_DIR/dk.pkgs" 2>/dev/null; then exit 3; fi
+    case "$*" in *--quiet*) ;; *) echo active ;; esac ;;
+  # Server checks (1.3.5): firewalld active only with STUB_FIREWALLD=active; is-enabled only for the units in
+  # STUB_ENABLED (space-separated).
+  *is-active*firewalld) [ "${STUB_FIREWALLD:-}" = active ] || exit 3 ;;
+  # NetBird's server as a systemd service (1.3.13): active only for the unit STUB_NB_UNIT names; its ExecStart's words
+  # in the file STUB_NB_EXECF ("/usr/local/bin/netbird-mgmt management --config /etc/netbird/management.json").
+  *is-active*netbird-server | *is-active*netbird-management | *is-active*netbird-mgmt) [ "${STUB_NB_UNIT:-}" = "${!#}" ] || exit 3 ;;
+  "show -p ExecStart netbird-"*)
+    a=$(cat "${STUB_NB_EXECF:-/dev/null}"); b=${a%% *}
+    echo "ExecStart={ path=$b ; argv[]=$a ; ignore_errors=no }" ;;
+  # Headplane as its own systemd service (1.3.15): active only with STUB_HP_UNIT=1; its WorkingDirectory STUB_HP_WD.
+  # 1.3.16 (the report's `hpl`): what it says, STUB_HP_ACTIVE (active), printed as systemctl prints it.
+  *is-active*headplane)
+    a=active; [ "${STUB_HP_UNIT:-}" = 1 ] || a=inactive; a=${STUB_HP_ACTIVE:-$a}
+    case "$*" in *--quiet*) ;; *) echo "$a" ;; esac
+    [ "$a" = active ] || exit 3 ;;
+  "show -p WorkingDirectory --value headplane") echo "${STUB_HP_WD:-}" ;;
+  *is-enabled*) case " ${STUB_ENABLED:-} $(tr '\n' ' ' < "$STUB_DIR/enabled" 2>/dev/null) " in *" ${!#} "*) exit 0 ;; esac; exit 1 ;;
+  # (1.3.23) the report's soon timer: waiting only with STUB_SOON_ACTIVE=1.
+  *is-active*pingaling-helper-soon.timer) [ "${STUB_SOON_ACTIVE:-}" = 1 ] || exit 3 ;;
+  is-active*) echo active ;;
+  "show -p ExecStart headscale") echo "ExecStart={ path=/usr/bin/headscale ; argv[]=/usr/bin/headscale serve ; ignore_errors=no }" ;;
+  # headscale's unit environment: Environment STUB_HS_ENV, EnvironmentFiles STUB_HS_ENVFILE (a path
+  # under the made-up system).
+  "show -p Environment --value headscale") echo "${STUB_HS_ENV:-}" ;;
+  "show -p EnvironmentFiles --value headscale") [ -z "${STUB_HS_ENVFILE:-}" ] || echo "$STUB_HS_ENVFILE (ignore_errors=yes)" ;;
+  # (1.3.23) the user headscale's unit runs as: STUB_HS_USER (none: root); its Group= and SupplementaryGroups=:
+  # STUB_HS_GROUP, STUB_HS_SUPGROUPS ("," between; none).
+  "show -p User --value headscale") echo "${STUB_HS_USER:-}" ;;
+  "show -p Group --value headscale") echo "${STUB_HS_GROUP:-}" ;;
+  "show -p SupplementaryGroups --value headscale") echo "${STUB_HS_SUPGROUPS:-}" | tr , ' ' ;;
+  # Caddy's unit, as caddy validate runs as it would: User and Group STUB_CD_USER (caddy; empty: none),
+  # Environment STUB_CD_ENV, EnvironmentFiles STUB_CD_ENVFILE. CrowdSec's bouncers: STUB_BOUNCER, a running unit's name.
+  "show -p User --value caddy" | "show -p Group --value caddy") echo "${STUB_CD_USER-caddy}" ;;
+  "show -p Environment --value caddy") echo "${STUB_CD_ENV:-}" ;;
+  "show -p EnvironmentFiles --value caddy") [ -z "${STUB_CD_ENVFILE:-}" ] || echo "$STUB_CD_ENVFILE (ignore_errors=yes)" ;;
+  "list-units --type=service --state=active --plain --no-legend crowdsec*bouncer*")
+    [ -z "${STUB_BOUNCER:-}" ] || echo "$STUB_BOUNCER loaded active running A CrowdSec bouncer" ;;
+  # Smart One-tap (1.3): a reboot is logged and starts nothing (STUB_REBOOT_FAIL=1: refused).
+  reboot)
+    [ "${STUB_REBOOT_FAIL:-}" != 1 ] || { echo "Failed to reboot system via logind: Access denied" >&2; exit 1; }
+    : > "$STUB_DIR/rebooted" ;;
+  "list-units --state=failed"*)
+    if [ -n "${STUB_FAILED:-}" ]; then
+      printf '%s\n' "$STUB_FAILED" | tr ',' '\n' | while IFS= read -r u; do
+        # A unit restarted (1.3.9) leaves the list, unless it failed again.
+        if [ -e "$STUB_DIR/rs.$u" ] && [ "${STUB_RS_AFTER:-active}" != failed ]; then continue; fi
+        printf '%s loaded failed failed %s\n' "$u" "A unit"
+      done
+    fi ;;
+esac
+exit 0

@@ -1,0 +1,37 @@
+name: Something's wrong
+description: The watcher, the helper or the relay does something it shouldn't.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: Steps, a command, or what the network looked like at the time.
+  - type: input
+    id: watcher
+    attributes:
+      label: Watcher version
+      description: On the watcher's page, or in the app under Settings.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where the watcher runs
+      options: [Cloudflare, Docker, Fly.io, "Not about the watcher"]
+  - type: dropdown
+    id: network
+    attributes:
+      label: Your network
+      options: [headscale, Tailscale, NetBird, WireGuard, "Sites and servers only"]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Anything it printed
+      description: Cut out keys, tokens, addresses and names first.
+      render: text

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Test stand-in for GNU dd: the operands the helper uses (if= of= bs= count= iflag= oflag= conv=),
+# with nofollow (a link refused, as O_NOFOLLOW does), nonblock, nocreat and fsync; logged in dd.argv. A Mac's own dd
+# has no nofollow, so the tests use this one everywhere.
+#   STUB_DD=busybox        a dd without nofollow (busybox's): those flags are refused
+#   STUB_DD_WRITE_FAIL=1   the first write to a file fails before writing; =partial: after writing half of it
+set -o pipefail
+printf '%s\n' "$*" >> "${STUB_DIR:?}/dd.argv"
+inf='' outf='' bs=512 count='' iflag='' oflag='' conv=''
+for a in "$@"; do
+  case "$a" in
+    if=*) inf=${a#if=} ;;
+    of=*) outf=${a#of=} ;;
+    bs=*) bs=${a#bs=} ;;
+    count=*) count=${a#count=} ;;
+    iflag=*) iflag=${a#iflag=} ;;
+    oflag=*) oflag=${a#oflag=} ;;
+    conv=*) conv=${a#conv=} ;;
+    *) echo "dd: unrecognized operand '$a'" >&2; exit 1 ;;
+  esac
+done
+if [ "${STUB_DD:-}" = busybox ]; then
+  case ",$iflag,$oflag,$conv," in *,nofollow,* | *,nocreat,* | *,nonblock,*) echo "dd: invalid argument" >&2; exit 1 ;; esac
+fi
+case ",$iflag," in *,nofollow,*) if [ -n "$inf" ] && [ -L "$inf" ]; then echo "dd: failed to open '$inf': Too many levels of symbolic links" >&2; exit 1; fi ;; esac
+case ",$oflag," in *,nofollow,*) if [ -n "$outf" ] && [ -L "$outf" ]; then echo "dd: failed to open '$outf': Too many levels of symbolic links" >&2; exit 1; fi ;; esac
+case ",$conv," in *,nocreat,*) if [ -n "$outf" ] && [ ! -e "$outf" ]; then echo "dd: failed to open '$outf': No such file or directory" >&2; exit 1; fi ;; esac
+if [ -n "$inf" ] && [ ! -r "$inf" ]; then echo "dd: failed to open '$inf': No such file or directory" >&2; exit 1; fi
+src() { if [ -n "$inf" ]; then cat -- "$inf"; else cat; fi; }
+# (A Mac's head takes no -c 0.)
+lim() { if [ -z "$count" ]; then cat; elif [ $((bs * count)) = 0 ]; then cat > /dev/null; else head -c $((bs * count)); fi; }
+if [ -n "$outf" ] && [ "$outf" != /dev/null ] && [ -n "${STUB_DD_WRITE_FAIL:-}" ] && [ ! -e "$STUB_DIR/dd.failed" ]; then
+  : > "$STUB_DIR/dd.failed"
+  if [ "$STUB_DD_WRITE_FAIL" = partial ]; then
+    body=$(src | lim; echo x); body=${body%x}
+    printf '%s' "${body:0:$(( ${#body} / 2 ))}" > "$outf"
+  fi
+  echo "dd: error writing '$outf': No space left on device" >&2
+  exit 1
+fi
+if [ -n "$outf" ]; then src | lim > "$outf"; else src | lim; fi

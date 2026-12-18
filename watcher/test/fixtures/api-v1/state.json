@@ -1,0 +1,159 @@
+{
+  "watcher": {
+    "version": "1.0.3",
+    "checkedAt": 1761300180000,
+    "nextCheckAt": 1761300480000,
+    "intervalSec": 300
+  },
+  "server": {
+    "name": "homelab",
+    "kind": "headscale",
+    "address": "hs.example.net",
+    "version": "0.29.5",
+    "tls": {
+      "notAfter": 1765756800000,
+      "days": 52
+    },
+    "place": {
+      "city": "Larkspire",
+      "lat": 35.85,
+      "lon": -118.70
+    }
+  },
+  "status": "up",
+  "since": null,
+  "failingSince": null,
+  "checks": [
+    {
+      "key": "health",
+      "label": "server",
+      "ok": true,
+      "ms": 14
+    },
+    {
+      "key": "derp",
+      "label": "relay",
+      "ok": true,
+      "ms": 15
+    },
+    {
+      "key": "admin",
+      "label": "admin",
+      "ok": true,
+      "ms": 19
+    }
+  ],
+  "admin": {
+    "down": false,
+    "since": null
+  },
+  "devices": {
+    "total": 6,
+    "online": 5,
+    "exitNodes": {
+      "total": 2,
+      "online": 2
+    },
+    "offline": [
+      {
+        "id": "7",
+        "name": "ipad",
+        "since": 1761127380000
+      }
+    ],
+    "list": [
+      {
+        "id": "4",
+        "name": "nas-garage",
+        "online": true,
+        "lastSeen": 1761300170000,
+        "exit": true,
+        "watched": true,
+        "city": "Ashby Glen",
+        "lat": 36.40,
+        "lon": -120.40
+      }
+    ]
+  },
+  "uptime": {
+    "days": 30,
+    "pct": 99.99,
+    "outages": 1,
+    "typicalMs": 38,
+    "hours24": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "alerts": {
+    "on": 10,
+    "total": 11
+  },
+  "upkeep": {
+    "updates": 1,
+    "summary": "headscale 0.29.6",
+    "items": [
+      {
+        "pkg": "headscale",
+        "name": "headscale",
+        "installed": "0.29.5",
+        "latest": "0.29.6",
+        "update": true,
+        "notes": "https://github.com/juanfont/headscale/releases/tag/v0.29.6",
+        "what": "The tailnet's coordination server — it decides which devices may talk to each other.",
+        "news": [
+          "Routes update right away after a node re-registers",
+          "Faster map updates on big tailnets"
+        ],
+        "steps": [
+          {
+            "way": "deb",
+            "label": "Package",
+            "first": "Back up /var/lib/headscale, then run on your server:",
+            "command": "wget -qO hs.deb \"https://github.com/juanfont/headscale/releases/download/v0.29.6/headscale_0.29.6_linux_$(dpkg --print-architecture).deb\" && sudo apt install ./hs.deb"
+          },
+          {
+            "way": "docker",
+            "label": "Docker",
+            "first": "Back up headscale's data folder, set its image to headscale/headscale:0.29.6 in your compose file, then run next to it:",
+            "command": "docker compose pull && docker compose up -d"
+          }
+        ]
+      }
+    ]
+  },
+  "outage": null,
+  "lastOutage": {
+    "startedAt": 1760000000000,
+    "endedAt": 1760000360000,
+    "ms": 360000
+  },
+  "viewer": {
+    "org": "Mobile ISP",
+    "exitNodeId": "5",
+    "city": "Quillport",
+    "conn": "via SMF · Mobile ISP · HTTP/2 · TLSv1.3"
+  }
+}

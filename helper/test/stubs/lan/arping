@@ -1,0 +1,13 @@
+#!/bin/bash
+# Test stand-in for arping (home-network gadgets, helper 1.3.19): iputils' words.
+#   STUB_LAN_ARP  a file: "<address> <ms>" a line, the ones that answer ARP (and not a ping)
+printf '%s\n' "$*" >> "${STUB_DIR:?}/arping.argv"
+for a; do :; done
+ms=$( [ -z "${STUB_LAN_ARP:-}" ] || awk -v a="$a" '$1 == a { print $2; exit }' "$STUB_LAN_ARP")
+printf 'ARPING %s from 192.168.1.5 eth0\n' "$a"
+if [ -n "$ms" ]; then
+  printf 'Unicast reply from %s [AA:BB:CC:DD:EE:FF]  %sms\nSent 1 probes (1 broadcast(s))\nReceived 1 response(s)\n' "$a" "$ms"
+  exit 0
+fi
+printf 'Sent 1 probes (1 broadcast(s))\nReceived 0 response(s)\n'
+exit 1

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Test stand-in for the headscale CLI.
+#   STUB_LIST   file for `nodes list -o json`, or "fail"
+#   STUB_LIST_ON  "<version>:<file>": that file instead once STUB_DIR/hsver says <version> (after an install)
+#   STUB_LIST_WHEN  "<path>|<text>|<file>": (1.3.8) that file instead while the file at <path> has <text> in it (a
+#               database put back)
+#   STUB_HSVER  what `version` prints ("fail": no answer); after an install,
+#               what was installed: STUB_DIR/hsver (a package or an image),
+#               or the "# headscale-binary X" line of STUB_HS_BIN (a binary)
+#   (1.3.17) the access rules: `policy get` prints STUB_DIR/pol.db (what `policy set` stored), else the file
+#   STUB_POL_DB, else "record not found" (none set); STUB_POL_GET=fail: headscale doesn't answer. `policy check -f
+#   /dev/stdin` (logged in pol.checked) and `policy set -f /dev/stdin` turn away rules with the word BROKEN in them;
+#   STUB_POL_CHECK=unknown: a release without the check, =down: 0.29's check with headscale not answering,
+#   =restarting: its container restarting (docker exec's words, exit 1).
+#   STUB_POL_SET=late: `policy set` takes them, then runs out of time (124); =hang: takes nothing,
+#   runs out of time, and `policy get` doesn't answer after; =once: only the first one works (the rest: not answering).
+#   STUB_SIGNAL_ON_SET: TERM or INT, sent to the helper as the first `policy set` takes them. STUB_POL_SWAP
+#   "<file>|<target>": at the first `version`, <file> is made a link to <target> (a container swapping it).
+printf '%s\n' "$*" >> "${STUB_DIR:?}/headscale.argv"
+case "$*" in
+  "nodes list -o json")
+    [ "${STUB_LIST:-fail}" != fail ] || { echo "Cannot connect to the headscale socket" >&2; exit 1; }
+    if [ -n "${STUB_LIST_ON:-}" ] && [ "$(cat "$STUB_DIR/hsver" 2>/dev/null)" = "${STUB_LIST_ON%%:*}" ]; then cat "${STUB_LIST_ON#*:}"; exit 0; fi
+    if [ -n "${STUB_LIST_WHEN:-}" ]; then
+      w=${STUB_LIST_WHEN#*|}
+      if grep -q "${w%%|*}" "${STUB_LIST_WHEN%%|*}" 2>/dev/null; then cat "${w#*|}"; exit 0; fi
+    fi
+    cat "$STUB_LIST" ;;
+  version)
+    if [ -n "${STUB_POL_SWAP:-}" ] && [ ! -e "$STUB_DIR/swapped" ]; then
+      : > "$STUB_DIR/swapped"; rm -f "${STUB_POL_SWAP%%|*}"; ln -s "${STUB_POL_SWAP#*|}" "${STUB_POL_SWAP%%|*}"
+    fi
+    v=${STUB_HSVER:-v0.29.6+dirty}
+    if [ -s "$STUB_DIR/hsver" ]; then v="v$(cat "$STUB_DIR/hsver")"
+    elif [ -n "${STUB_HS_BIN:-}" ] && [ -f "$STUB_HS_BIN" ]; then v="v$(sed -n 's/^# headscale-binary //p' "$STUB_HS_BIN")"; fi
+    [ "$v" != fail ] || exit 1
+    echo "$v" ;;
+  "policy get")
+    { [ "${STUB_POL_GET:-}" != fail ] && { [ "${STUB_POL_SET:-}" != hang ] || [ ! -e "$STUB_DIR/pol.sets" ]; }; } || { echo "Error: connecting to headscale: dial unix /var/run/headscale/headscale.sock: connect: connection refused" >&2; exit 1; }
+    if [ -f "$STUB_DIR/pol.db" ]; then cat "$STUB_DIR/pol.db"; echo; exit 0; fi
+    if [ -n "${STUB_POL_DB:-}" ] && [ -f "$STUB_POL_DB" ]; then cat "$STUB_POL_DB"; echo; exit 0; fi
+    echo "Error: loading ACL policy: rpc error: code = Unknown desc = loading ACL from database: record not found" >&2; exit 1 ;;
+  "policy check -f /dev/stdin")
+    body=$(cat); printf '%s\n' "$body" >> "$STUB_DIR/pol.checked"
+    [ "${STUB_POL_CHECK:-}" != unknown ] || { echo 'Error: unknown command "check" for "headscale policy"' >&2; exit 1; }
+    [ "${STUB_POL_CHECK:-}" != down ] || { echo "Error: connecting to headscale: dial unix /var/run/headscale/headscale.sock: connect: connection refused" >&2; exit 1; }
+    [ "${STUB_POL_CHECK:-}" != restarting ] || { echo "Error response from daemon: Container 4f2a9c1e7b3d is restarting, wait until the container is running" >&2; exit 1; }
+    case "$body" in *BROKEN*) printf '%s\n' "Error: parsing policy: hujson: line 2, column 5: invalid character 'B' looking for beginning of value" >&2; exit 1 ;; esac
+    echo "Policy is valid" ;;
+  # (1.3.25, Restart headscale's check) headscale's own check of its config, as the running release: `configtest` (on
+  # copies, with the HEADSCALE_ overrides) or `check config <file>`, logged in configtest.argv;
+  # STUB_HS_CONFIGTEST_FAIL: a file of its error lines. `policy check -f <file> ...` (0.29's, after it) turns away rules with BROKEN.
+  configtest* | "check config"*)
+    printf '%s\n' "$*" >> "$STUB_DIR/configtest.argv"; env | grep '^HEADSCALE_' | sort >> "$STUB_DIR/configtest.env"
+    if [ -f "${STUB_HS_CONFIGTEST_FAIL:-}" ]; then cat "$STUB_HS_CONFIGTEST_FAIL" >&2; exit 1; fi
+    echo "Configuration is valid" ;;
+  "policy check -f /"*)
+    case "$(cat "$4" 2>/dev/null)" in *BROKEN*) printf '%s\n' "Error: parsing policy: invalid character 'B' looking for beginning of value" >&2; exit 1 ;; esac
+    echo "Policy is valid" ;;
+  "policy set -f /dev/stdin")
+    body=$(cat)
+    n=$(( $(cat "$STUB_DIR/pol.sets" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STUB_DIR/pol.sets"
+    case "$body" in *BROKEN*) echo "Error: setting ACL policy: rpc error: code = Unknown desc = setting policy: parsing policy: invalid character 'B'" >&2; exit 1 ;; esac
+    [ "${STUB_POL_SET:-}" != hang ] || exit 124
+    if [ "${STUB_POL_SET:-}" = once ] && [ "$n" -gt 1 ]; then echo "Error: connecting to headscale: dial unix /var/run/headscale/headscale.sock: connect: connection refused" >&2; exit 1; fi
+    printf '%s\n' "$body" > "$STUB_DIR/pol.db"
+    if [ -n "${STUB_SIGNAL_ON_SET:-}" ] && [ "$n" = 1 ]; then
+      p=$PPID
+      case "$(ps -o comm= -p "$p" 2>/dev/null)" in *timeout*) p=$(ps -o ppid= -p "$p" | tr -d ' ') ;; esac
+      kill -"$STUB_SIGNAL_ON_SET" "$p"
+    fi
+    [ "${STUB_POL_SET:-}" != late ] || exit 124
+    echo "Policy updated." ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Test stand-in for du: one that takes longer than the helper waits (PINGALING_HELPER_DU_S), on PATH
+# only in its test (stubs/slow).
+printf "%s\n" "$*" >> "${STUB_DIR:?}/du.argv"
+exec sleep 5

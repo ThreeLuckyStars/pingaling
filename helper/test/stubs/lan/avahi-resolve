@@ -1,0 +1,8 @@
+#!/bin/bash
+# Test stand-in for avahi-resolve (home-network gadgets, helper 1.3.19): `avahi-resolve -a <address>`.
+#   STUB_LAN_MDNS  a file: "<address> <name>.local" a line
+printf '%s\n' "$*" >> "${STUB_DIR:?}/avahi.argv"
+[ "$1" = -a ] || exit 1
+n=$( [ -z "${STUB_LAN_MDNS:-}" ] || awk -v a="$2" '$1 == a { print $2; exit }' "$STUB_LAN_MDNS")
+[ -n "$n" ] || { echo "Failed to resolve address '$2': Timeout reached" >&2; exit 1; }
+printf '%s\t%s\n' "$2" "$n"

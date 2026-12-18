@@ -1,0 +1,7 @@
+{
+  "at": 1795543200000,
+  "readings": {
+    "36.40,-120.40": { "source": "nws", "at": 1795543200000, "tempC": 20, "forecast": "Mostly Sunny", "isDaytime": true, "hiC": 20, "loC": 7.2, "windKmh": 16.1 },
+    "60.80,5.60": { "source": "met", "at": 1795543200000, "tempC": 9, "symbol": "lightrainshowers_day", "hiC": 13, "loC": 8, "windKmh": 18 }
+  }
+}

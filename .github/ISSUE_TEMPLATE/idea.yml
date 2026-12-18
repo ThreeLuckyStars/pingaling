@@ -1,0 +1,14 @@
+name: An idea
+description: Something the watcher or the helper could watch, say or fix.
+labels: [idea]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you're trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today instead

@@ -1,0 +1,226 @@
+#!/bin/bash
+# Test stand-in for curl. Serves fixture files and records what would have
+# gone to the watcher; never touches the network.
+#   STUB_DIR       folder for the logs (required)
+#   STUB_STORE     node store file for /debug/nodestore, or "fail"
+#   STUB_TOKEN     the token the watcher routes accept
+#   STUB_RESP      the answer to /helper/report (file); STUB_CODE its HTTP code (200)
+#   STUB_SCRIPT    the file /helper/script serves; STUB_SCRIPT_CODE its code (200)
+#   STUB_SIG       the file /helper/script.sig serves; STUB_SIG_CODE its code (200; 404 with no STUB_SIG)
+#   STUB_ENROLL    the answer to /helper/enroll (file); STUB_ENROLL_CODE its code (200)
+#   STUB_BYE_CODE  the HTTP code /helper/goodbye answers with (200)
+#   STUB_VERSION   the body /version answers with (unset: no answer)
+#   STUB_HSLOCAL   the HTTP code headscale's local /health answers with (200; 000: no answer)
+#   STUB_HTTPS_ONLY  1: headscale serves its own TLS, so plain http to its listener gets no answer
+#   STUB_SNI_ONLY  1: headscale's own Let's Encrypt certificate: https answers only when asked by name (--resolve)
+#   STUB_BAD_VERSION  a headscale version whose /health answers 503 (the running one: STUB_DIR/hsver)
+#   STUB_RELEASES  a folder of headscale's release files, <version>/<name>, for github.com downloads
+#   STUB_CORRUPT   a release file name served with other bytes (its checksum won't match)
+#   STUB_OIDC      (1.3.8) an OpenID provider's discovery document: "down" (no answer), "bad" (not one), else a good one
+set -u
+log=${STUB_DIR:?}
+n=$(( $(cat "$log/curl.n" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$log/curl.n"
+printf '%s\n' "$*" >> "$log/curl.argv"
+out='' fmt='' data='' cfg=0 url='' headers='' resolve='' head=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -I) head=1; shift ;;
+    -o) out=$2; shift 2 ;;
+    -w) fmt=$2; shift 2 ;;
+    -K) [ "$2" != - ] || cfg=1; shift 2 ;;
+    -H) headers="$headers$2
+"; shift 2 ;;
+    --data-binary) data=$2; shift 2 ;;
+    --resolve) resolve=$2; shift 2 ;;
+    -m | --max-time | --unix-socket | --proto | --proto-redir | --max-filesize) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+# Inside a container's network (the nsenter stub) with STUB_NS_NODNS=1: no name resolves but one handed over by
+# --resolve <name>:<port>:<address> (curl's "Could not resolve host", exit 6).
+if [ "${STUB_IN_NS:-}" = 1 ] && [ "${STUB_NS_NODNS:-}" = 1 ]; then
+  h=${url#*://}; h=${h%%/*}; h=${h%%:*}
+  case "$resolve" in "$h":*:*) ;; *) printf '%s\n' "$url" >> "$log/ns-nodns.urls"; [ -z "$fmt" ] || printf '000'; exit 6 ;; esac
+fi
+auth=''
+if [ "$cfg" = 1 ]; then
+  conf=$(cat)
+  printf '%s\n' "$conf" > "$log/curl.cfg.$n"
+  auth=$(printf '%s\n' "$conf" | sed -n 's/^header = "Authorization: Bearer \(.*\)"$/\1/p')
+fi
+# A body from a file is kept byte for byte (a trailing newline counts).
+bodyfile=''
+case "$data" in
+  @-) body=$(cat) ;;
+  @*) bodyfile=${data#@}; body=$(cat "$bodyfile") ;;
+  *) body=$data ;;
+esac
+# answer <file or -> <code>
+answer() {
+  if [ "$2" = 000 ]; then [ -z "$fmt" ] || printf '000'; exit 7; fi
+  if [ -n "$out" ]; then
+    if [ "$1" = - ]; then cat > "$out"; else cat "$1" > "$out"; fi
+  else
+    if [ "$1" = - ]; then cat; else cat "$1"; fi
+  fi
+  [ -z "$fmt" ] || printf '%s' "$2"
+  exit 0
+}
+notfound() { printf 'Not found' | answer - 404; }
+# headscale's own Let's Encrypt certificate: asked by address (no name), the TLS handshake fails (curl exit 35).
+if [ "${STUB_SNI_ONLY:-}" = 1 ]; then
+  case "$url" in
+    http://*/health | http://*/version) [ -z "$fmt" ] || printf '000'; exit 52 ;;
+    https://[0-9]*/health | https://localhost*/health) [ -z "$fmt" ] || printf '000'; exit 35 ;;
+    https://*/health) [ -n "$resolve" ] || { [ -z "$fmt" ] || printf '000'; exit 6; } ;;
+  esac
+fi
+# headscale serving its own TLS: plain http to its listener gets no answer (a TLS port), as on a real server.
+if [ "${STUB_HTTPS_ONLY:-}" = 1 ]; then
+  case "$url" in http://*/health | http://*/version) [ -z "$fmt" ] || printf '000'; exit 52 ;; esac
+fi
+case "$url" in
+  http://*/debug/nodestore)
+    printf '%s' "$headers" | grep -q '^Accept: application/json$' || { echo 'NodeStore Debug Information'; exit 0; }
+    [ "${STUB_STORE:-fail}" != fail ] || exit 7
+    answer "$STUB_STORE" 200 ;;
+  # Container images (1.3.5's server checks): a registry's manifests, HEAD only (-I). Without a token, 401 with
+  # Docker Hub's kind of challenge; with one, the digest STUB_REG names for "<host>/<path>:<tag>" (a file, one
+  # "<host>/<path>:<tag> <digest> [manifest]" a line; "manifest": one build, no index), else 404. Its token service
+  # hands out "t0ken".
+  # (1.3.17) A GET of an index by its digest (the containerd image store's check, a pull on Docker Hub), logged in
+  # reg.gets: the file STUB_REG_IDX/<64 hex> (made with reg_idx in run.sh), else 404; without the token, 401.
+  https://*/v2/*/manifests/sha256:*)
+    [ "$head" = 0 ] || { printf 'HTTP/1.1 404 Not Found\r\n\r\n'; exit 0; }
+    printf '%s\n' "$url" >> "$log/reg.gets"
+    [ "${STUB_REG_DOWN:-}" != 1 ] || { echo "curl: (7) Failed to connect" >&2; exit 7; }
+    [ "$auth" = t0ken ] || { echo "curl: (22) The requested URL returned error: 401" >&2; exit 22; }
+    f=${STUB_REG_IDX:-/nonexistent}/${url##*/manifests/sha256:}
+    [ -f "$f" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+    answer "$f" 200 ;;
+  https://*/v2/*/manifests/*)
+    printf '%s\n' "$url" >> "$log/reg.urls"
+    # STUB_REG_DOWN=1: no registry answers (curl's "couldn't connect").
+    [ "${STUB_REG_DOWN:-}" != 1 ] || { echo "curl: (7) Failed to connect to ${url#https://} port 443" >&2; exit 7; }
+    k=${url#https://}; k=$(printf '%s' "$k" | sed 's|/v2/|/|; s|/manifests/|:|')
+    if [ "$auth" != t0ken ]; then
+      printf 'HTTP/1.1 401 Unauthorized\r\nwww-authenticate: Bearer realm="https://auth.registry.test/token",service="registry.test",scope="repository:x:pull"\r\n\r\n'
+      exit 0
+    fi
+    d=$(awk -v k="$k" '$1 == k { print $2; exit }' "${STUB_REG:-/dev/null}")
+    ct=application/vnd.oci.image.index.v1+json
+    [ "$(awk -v k="$k" '$1 == k { print $3; exit }' "${STUB_REG:-/dev/null}")" != manifest ] || ct=application/vnd.oci.image.manifest.v1+json
+    if [ -n "$d" ]; then printf 'HTTP/1.1 200 OK\r\nContent-Type: %s\r\nDocker-Content-Digest: %s\r\n\r\n' "$ct" "$d"
+    else printf 'HTTP/1.1 404 Not Found\r\n\r\n'; fi
+    exit 0 ;;
+  https://auth.registry.test/token)
+    printf '%s\n' "$url" >> "$log/token.urls"
+    printf '{"token":"t0ken"}' | answer - 200 ;;
+  # The server's public address (headscale's server_url; 1.3.5's Docker update): its /health and admin page.
+  # (1.3.9) Through the web server in front of it: asked of this server itself (--resolve to 127.0.0.1), STUB_PX_LOCAL
+  # when set; and either way 502 while the version STUB_PUB_BAD names (x.y.z) is the one the apt-get stand-in installed.
+  https://hs.example.net/health)
+    for f in "$log"/px.caddy "$log"/px.nginx; do
+      [ -n "${STUB_PUB_BAD:-}" ] && [ -e "$f" ] || continue
+      v=$(sed 's/^[0-9]*://; s/-.*//' "$f"); [ "$v" != "$STUB_PUB_BAD" ] || { printf 'bad gateway' | answer - 502; exit $?; }
+    done
+    case "$resolve" in *:127.0.0.1) [ -z "${STUB_PX_LOCAL:-}" ] || { printf 'ok' | answer - "$STUB_PX_LOCAL"; exit $?; } ;; esac
+    printf 'ok' | answer - "${STUB_PUB_HEALTH:-200}" ;;
+  https://hs.example.net/admin/) printf 'admin' | answer - "${STUB_PUB_ADMIN:-302}" ;;
+  # NetBird's management (1.3.13): its public address (through the web server here with --resolve, or not) and its
+  # container's own. While NetBird's server container (the NetBird docker stand-in's STUB_DIR/nb/ctrs) isn't running:
+  # no answer; while it runs the image STUB_NB_BAD_ID: 502; else STUB_NB_API (200). /api/users/current: 401.
+  https://netbird.example.net/api/* | http://172.30.0.*/api/*)
+    printf '%s %s\n' "$url" "$resolve" >> "$log/nb.urls"
+    case "$url" in */api/users/current) printf '{}' | answer - 401; exit $? ;; esac
+    [ ! -e "$log/nb/down" ] || { [ -z "$fmt" ] || printf '000'; exit 7; }
+    l=$(awk -F'|' -v n="${STUB_NB_SERVER:-netbird-server}" '$1 == n' "$log/nb/ctrs" 2>/dev/null)
+    case "$(printf '%s' "$l" | cut -d'|' -f5)" in running) ;; *) [ -z "$fmt" ] || printf '000'; exit 7 ;; esac
+    if [ -n "${STUB_NB_BAD_ID:-}" ] && [ "$(printf '%s' "$l" | cut -d'|' -f4)" = "$STUB_NB_BAD_ID" ]; then printf 'bad gateway' | answer - 502; exit $?; fi
+    printf '{"setup_required":false}' | answer - "${STUB_NB_API:-200}" ;;
+  # (1.3.25) Headplane started by docker run (the hpd docker stand-in's STUB_DIR/hpd/ctrs.json): its web page, /admin/,
+  # asked on this machine (host networking, a published port) or of its container. Its container (STUB_HP_CTR) not
+  # running: no answer; running the image STUB_HPD_NOWEB_ID: 502; else STUB_HPD_WEB (302, a redirect to its login).
+  http://127.0.0.1:*/admin/ | http://172.*/admin/)
+    printf '%s\n' "$url" >> "$log/hp.urls"
+    st=$(jq -r --arg n "/${STUB_HP_CTR:-headplane}" '[.[] | select(.Name == $n)][0] | (.State.Status // "") + "|" + (.Image // "")' "$log/hpd/ctrs.json" 2>/dev/null)
+    case "$st" in running\|*) ;; *) [ -z "$fmt" ] || printf '000'; exit 7 ;; esac
+    if [ -n "${STUB_HPD_NOWEB_ID:-}" ] && [ "${st#*|}" = "$STUB_HPD_NOWEB_ID" ]; then printf 'bad gateway' | answer - 502; exit $?; fi
+    printf 'Redirecting to /admin/login' | answer - "${STUB_HPD_WEB:-302}" ;;
+  # Headplane's /admin/healthz (1.3.15): asked of its container (172.31.0.5) or on this machine's own port. While its
+  # container (the Headplane docker stand-in's STUB_DIR/hp/ctrs, STUB_HP_CTR) isn't running: no answer; while it runs the
+  # image STUB_HP_BAD_ID: 500; else STUB_HP_HEALTHZ (200). STUB_HP_IP_DOWN=1: its container's own address doesn't answer.
+  http://172.31.0.*/admin/healthz | http://127.0.0.1:*/admin/healthz)
+    printf '%s\n' "$url" >> "$log/hp.urls"
+    case "$url" in http://172.*) [ "${STUB_HP_IP_DOWN:-}" != 1 ] || { [ -z "$fmt" ] || printf '000'; exit 7; } ;; esac
+    [ ! -e "$log/hp/down" ] || { [ -z "$fmt" ] || printf '000'; exit 7; }
+    l=$(awk -F'|' -v n="${STUB_HP_CTR:-headplane}" '$1 == n' "$log/hp/ctrs" 2>/dev/null)
+    case "$(printf '%s' "$l" | cut -d'|' -f5)" in running) ;; *) [ -z "$fmt" ] || printf '000'; exit 7 ;; esac
+    if [ -n "${STUB_HP_BAD_ID:-}" ] && [ "$(printf '%s' "$l" | cut -d'|' -f4)" = "$STUB_HP_BAD_ID" ]; then printf '{"status":"ERROR"}' | answer - 500; exit $?; fi
+    printf '{"status":"OK"}' | answer - "${STUB_HP_HEALTHZ:-200}" ;;
+  http://*/health | https://*/health)
+    if [ -n "${STUB_BAD_VERSION:-}" ] && [ "$(cat "$log/hsver" 2>/dev/null)" = "$STUB_BAD_VERSION" ]; then
+      printf 'down' | answer - 503; exit $?
+    fi
+    # (1.3.17) STUB_POL_DOWN_ON: a word that, in the access rules (the file STUB_POL_WATCH, or what `policy set` stored),
+    # keeps headscale from coming back well.
+    if [ -n "${STUB_POL_DOWN_ON:-}" ] && cat "${STUB_POL_WATCH:-/nonexistent}" "$log/pol.db" 2>/dev/null | grep -q "$STUB_POL_DOWN_ON"; then
+      printf 'down' | answer - 503; exit $?
+    fi
+    printf 'ok' | answer - "${STUB_HSLOCAL:-200}" ;;
+  https://github.com/juanfont/headscale/releases/download/v*/*)
+    printf '%s\n' "$url" >> "$log/github.urls"
+    rel=${url#https://github.com/juanfont/headscale/releases/download/v}
+    f="${STUB_RELEASES:-/nonexistent}/$rel"
+    [ -f "$f" ] || { [ -z "$fmt" ] || printf '404'; exit 22; }
+    if [ "${STUB_CORRUPT:-}" = "${rel##*/}" ]; then { cat "$f"; echo tampered; } | answer - 200; exit $?; fi
+    answer "$f" 200 ;;
+  http://*/version)
+    [ -n "${STUB_VERSION:-}" ] || exit 7
+    printf '%s' "$STUB_VERSION" | answer - 200 ;;
+  https://*/.well-known/openid-configuration)
+    case "${STUB_OIDC:-}" in
+      down) [ -z "$fmt" ] || printf '000'; exit 7 ;;
+      bad) printf '<html>sign in</html>' | answer - 200 ;;
+      *) printf '{"issuer":"%s","authorization_endpoint":"%s/authorize"}' "${url%/.well-known/openid-configuration}" "${url%/.well-known/openid-configuration}" | answer - 200 ;;
+    esac ;;
+  https://*/helper/report)
+    if [ -n "$bodyfile" ]; then cp "$bodyfile" "$log/post.$n.json"; else printf '%s' "$body" > "$log/post.$n.json"; fi
+    printf '%s\n' "$url" > "$log/post.$n.url"
+    printf '%s' "$headers" > "$log/post.$n.headers"
+    [ "$auth" = "${STUB_TOKEN:-}" ] || notfound
+    answer "${STUB_RESP:?}" "${STUB_CODE:-200}" ;;
+  https://*/logo.svg)
+    # (1.3.8, server control) the watcher's logo, asked from inside an exit's network: any answer is the internet
+    # answering through it (STUB_EXIT_OUT: its code, 200; 000, nothing answers).
+    printf '<svg/>' | answer - "${STUB_EXIT_OUT:-200}" ;;
+  https://*/helper/script.sig)
+    printf '%s\n' "$url" >> "$log/sig.urls"
+    [ "$auth" = "${STUB_TOKEN:-}" ] || notfound
+    [ -n "${STUB_SIG:-}" ] || notfound
+    answer "$STUB_SIG" "${STUB_SIG_CODE:-200}" ;;
+  https://*/helper/script)
+    printf '%s\n' "$url" >> "$log/script.urls"
+    [ "$auth" = "${STUB_TOKEN:-}" ] || notfound
+    answer "${STUB_SCRIPT:?}" "${STUB_SCRIPT_CODE:-200}" ;;
+  # (1.3.8, exits) the way out of an exit on this server, asked from inside its network: STUB_WAYOUT (a file; the
+  # watcher's answer), STUB_WAYOUT_CODE its code (200; 000: no answer, the tunnel down).
+  https://*/helper/wayout*)
+    printf '%s\n' "$url" >> "$log/wayout.urls"
+    [ "$auth" = "${STUB_TOKEN:-}" ] || notfound
+    answer "${STUB_WAYOUT:-/dev/null}" "${STUB_WAYOUT_CODE:-200}" ;;
+  https://*/helper/goodbye)
+    printf '%s\n' "$url" >> "$log/goodbye.urls"
+    [ "$auth" = "${STUB_TOKEN:-}" ] || notfound
+    printf '{"ok":true}' | answer - "${STUB_BYE_CODE:-200}" ;;
+  https://*/helper/enroll)
+    printf '%s' "$body" > "$log/enroll.body"
+    printf '%s\n' "$url" > "$log/enroll.url"
+    printf '%s\n' "$n" > "$log/enroll.n"
+    answer "${STUB_ENROLL:?}" "${STUB_ENROLL_CODE:-200}" ;;
+  *)
+    echo "curl stub: unexpected URL $url" >> "$log/unexpected"
+    exit 6 ;;
+esac

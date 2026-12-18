@@ -1,0 +1,8 @@
+#!/bin/bash
+# Test stand-in for nsenter -t <pid> -n <command…>: runs the command here, marked as inside a container's network
+# (STUB_IN_NS=1): with STUB_NS_NODNS=1, the curl stub resolves no name there unless it's handed --resolve, as the
+# host's resolv.conf (127.0.0.53) answers nothing inside a container's network namespace.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/nsenter.argv"
+[ "$1" = -t ] && [ "$3" = -n ] || exit 1
+shift 3
+STUB_IN_NS=1 exec "$@"

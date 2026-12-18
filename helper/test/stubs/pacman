@@ -1,0 +1,7 @@
+#!/bin/bash
+# Test stand-in for pacman -Qu (STUB_PACMAN, a file; empty: exit 1, as pacman).
+printf '%s\n' "$*" >> "${STUB_DIR:?}/pacman.argv"
+case "$*" in
+  -Qu) [ -s "${STUB_PACMAN:?}" ] || exit 1; cat "$STUB_PACMAN" ;;
+  *) echo "pacman stub: unexpected $*" >> "$STUB_DIR/unexpected"; exit 1 ;;
+esac

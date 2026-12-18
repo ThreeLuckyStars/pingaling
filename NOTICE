@@ -1,0 +1,56 @@
+pingaling: the watcher, the server helper and the push relay
+Copyright 2026 Three Lucky Stars
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, version 3 of the License only (AGPL-3.0-only).
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License in LICENSE
+for more details.
+
+The pingaling name and logo are trademarks of Three Lucky Stars and are not
+licensed under the AGPL: see TRADEMARK.md.
+
+Additional terms under AGPL-3.0 section 7(b)
+--------------------------------------------
+
+As section 7(b) of the GNU Affero General Public License allows, this author
+attribution is added to the license of this program and of every work based
+on it:
+
+  Anyone who conveys this program or a modified version of it, or lets people
+  use a modified version over a network, must keep this line, word for word,
+  in the Appropriate Legal Notices the work displays (for example an About or
+  credits screen), and keep this NOTICE file with the source:
+
+      Built on pingaling ⚡ ThreeLuckyStars.com
+
+  Where only plain ASCII can be shown, the line may read:
+
+      Built on pingaling - ThreeLuckyStars.com
+
+  No particular visible spot is required beyond that.
+
+This term asks for attribution only. It grants no right to use the pingaling
+name or logo or any other trademark of Three Lucky Stars (section 7(e)); a
+changed version still takes a name of its own, as TRADEMARK.md explains.
+
+Each source file points here with the line "Additional terms (AGPL-3.0
+section 7(b)): see NOTICE."
+
+These parts keep their own licenses, and the AGPL doesn't replace them. Each
+one, with its full notice, is in THIRD-PARTY-NOTICES:
+
+  watcher/node/qr.mjs                  QR encoder adapted from Project Nayuki's
+                                       library, MIT
+  watcher/src/generated/vpnlist.js     X4BNet lists_vpn, MIT; IP data from
+  (and in watcher/dist/watcher.js)     IPLocate.io, CC BY-SA 4.0
+  watcher/assets/fonts/michroma-*      Michroma, SIL Open Font License 1.1
+  watcher/assets/fonts/chakrapetch-*   Chakra Petch, SIL Open Font License 1.1
+  (and in src/generated/fonts.js)
+  relay/src/storekit.js                Apple Root CA - G3, Apple's public
+                                       certificate
+  watcher/node/licenses/               Node.js and the libraries built into it,
+                                       in the Docker image

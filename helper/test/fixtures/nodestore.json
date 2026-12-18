@@ -1,0 +1,705 @@
+{
+  "1": {
+    "ID": 1,
+    "MachineKey": "mkey:1111111111111111111111111111111111111111111111111111111111111111",
+    "NodeKey": "nodekey:a111111111111111111111111111111111111111111111111111111111111111",
+    "DiscoKey": "discokey:b111111111111111111111111111111111111111111111111111111111111111",
+    "Endpoints": [
+      "203.0.113.10:41641",
+      "10.0.0.5:41641",
+      "[2001:db8:aaaa:1::10]:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "1.104.2-t0000000-g0000000",
+      "BackendLogID": "0000",
+      "OS": "linux",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "homelab-box",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": true,
+        "MappingVariesByDestIP": false,
+        "UPnP": false,
+        "PMP": false,
+        "PCP": false,
+        "PreferredDERP": 1
+      }
+    },
+    "IPv4": "100.64.0.1",
+    "IPv6": "fd7a:115c:a1e0::1",
+    "Hostname": "homelab-box",
+    "GivenName": "homelab-box",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "homelab",
+      "DisplayName": "",
+      "Email": "homelab@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/homelab",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 4
+  },
+  "2": {
+    "ID": 2,
+    "MachineKey": "mkey:2222222222222222222222222222222222222222222222222222222222222222",
+    "NodeKey": "nodekey:a222222222222222222222222222222222222222222222222222222222222222",
+    "DiscoKey": "discokey:b222222222222222222222222222222222222222222222222222222222222222",
+    "Endpoints": [
+      "192.168.1.20:41641",
+      "[2001:DB8:0BB0:0012:0000:0000:0000:0001]:41641",
+      "100.70.1.2:41641",
+      "172.20.0.3:41641",
+      "169.254.10.1:41641",
+      "127.0.0.1:41641",
+      "[fe80::1]:41641",
+      "[fd7a:115c:a1e0::2]:41641",
+      "203.0.113.20:41641",
+      "198.51.100.7:12345",
+      "203.0.113.20:5555"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "1.104.1-t1234abcd-g5678",
+      "BackendLogID": "0000",
+      "OS": "iOS",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "alice-phone",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": true,
+        "MappingVariesByDestIP": true,
+        "UPnP": false,
+        "PMP": false,
+        "PCP": false,
+        "PreferredDERP": 2
+      },
+      "ExitNodeID": "7",
+      "RoutableIPs": []
+    },
+    "IPv4": "100.64.0.2",
+    "IPv6": "fd7a:115c:a1e0::2",
+    "Hostname": "alice-phone",
+    "GivenName": "alice-phone",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "alice",
+      "DisplayName": "",
+      "Email": "alice@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/alice",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 5
+  },
+  "3": {
+    "ID": 3,
+    "MachineKey": "mkey:3333333333333333333333333333333333333333333333333333333333333333",
+    "NodeKey": "nodekey:a333333333333333333333333333333333333333333333333333333333333333",
+    "DiscoKey": "discokey:b333333333333333333333333333333333333333333333333333333333333333",
+    "Endpoints": null,
+    "Hostinfo": {
+      "BackendLogID": "0000",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "long-names",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "ExitNodeID": "abc"
+    },
+    "IPv4": "100.64.0.3",
+    "IPv6": "fd7a:115c:a1e0::3",
+    "Hostname": "long-names",
+    "GivenName": "long-names",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "longuser",
+      "DisplayName": "",
+      "Email": "longuser@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/longuser",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 1
+  },
+  "7": {
+    "ID": 7,
+    "MachineKey": "mkey:7777777777777777777777777777777777777777777777777777777777777777",
+    "NodeKey": "nodekey:a777777777777777777777777777777777777777777777777777777777777777",
+    "DiscoKey": "discokey:b777777777777777777777777777777777777777777777777777777777777777",
+    "Endpoints": [
+      "198.51.100.70:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "1.90.0",
+      "BackendLogID": "0000",
+      "OS": "macOS ",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "exit-box",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": "yes",
+        "MappingVariesByDestIP": true,
+        "UPnP": false,
+        "PMP": true,
+        "PCP": false,
+        "PreferredDERP": 0
+      },
+      "RoutableIPs": [
+        "0.0.0.0/0",
+        "::/0"
+      ]
+    },
+    "IPv4": "100.64.0.7",
+    "IPv6": "fd7a:115c:a1e0::7",
+    "Hostname": "exit-box",
+    "GivenName": "exit-box",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "bob",
+      "DisplayName": "",
+      "Email": "bob@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/bob",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 9
+  },
+  "10": {
+    "ID": 10,
+    "MachineKey": "mkey:1010101010101010101010101010101010101010101010101010101010101010",
+    "NodeKey": "nodekey:a101010101010101010101010101010101010101010101010101010101010101",
+    "DiscoKey": "discokey:b101010101010101010101010101010101010101010101010101010101010101",
+    "Endpoints": [
+      "203.0.113.30:41641",
+      "[2001:db8:10::1]:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "1.98.3-tabc",
+      "BackendLogID": "0000",
+      "OS": "windows",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "laptop",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": true,
+        "MappingVariesByDestIP": false,
+        "PreferredDERP": 3
+      },
+      "ExitNodeID": 7
+    },
+    "IPv4": "100.64.0.10",
+    "IPv6": "fd7a:115c:a1e0::10",
+    "Hostname": "laptop",
+    "GivenName": "laptop",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "alice",
+      "DisplayName": "",
+      "Email": "alice@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/alice",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": false,
+    "Unhealthy": false,
+    "ActiveSessions": 0,
+    "SessionEpoch": 2
+  },
+  "12": {
+    "ID": 12,
+    "MachineKey": "mkey:1212121212121212121212121212121212121212121212121212121212121212",
+    "NodeKey": "nodekey:a121212121212121212121212121212121212121212121212121212121212121",
+    "DiscoKey": "discokey:b121212121212121212121212121212121212121212121212121212121212121",
+    "Endpoints": [
+      "[2001:db8:1:1::5]:41641",
+      "[2001:db8:1:2::5]:41641",
+      "[2001:db8:1:3::5]:41641",
+      "[2001:db8:1:4::5]:41641",
+      "[2001:db8:1:5::5]:41641",
+      "[2001:db8:1:6::5]:41641",
+      "[2001:db8:1:7::5]:41641",
+      "[2001:db8:1:8::5]:41641",
+      "[2001:db8:1:9::5]:41641",
+      "203.0.113.120:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "unknown",
+      "BackendLogID": "0000",
+      "OS": "   ",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "many-paths",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {},
+      "ExitNodeID": ""
+    },
+    "IPv4": "100.64.0.12",
+    "IPv6": "fd7a:115c:a1e0::12",
+    "Hostname": "many-paths",
+    "GivenName": "many-paths",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "alice",
+      "DisplayName": "",
+      "Email": "alice@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/alice",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 1
+  },
+  "15": {
+    "ID": 15,
+    "MachineKey": "mkey:1515151515151515151515151515151515151515151515151515151515151515",
+    "NodeKey": "nodekey:a151515151515151515151515151515151515151515151515151515151515151",
+    "DiscoKey": "discokey:b151515151515151515151515151515151515151515151515151515151515151",
+    "Endpoints": [
+      "[2001:0DB8:00A0:0000:1:2:3:4]:41641",
+      "[2001:db8:a0:0::99]:41641",
+      "[2001:db8:a0::1]:41641",
+      "[2001:db8:a1::]:41641",
+      "[fd7a:115c:a1e0::15]:41641",
+      "[fe80::abcd]:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "v1.2.3",
+      "BackendLogID": "0000",
+      "OS": "tvOS",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "v6-only",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": false,
+        "MappingVariesByDestIP": true,
+        "HavePortMap": true,
+        "PreferredDERP": 999
+      },
+      "ExitNodeID": "12345678901"
+    },
+    "IPv4": "100.64.0.15",
+    "IPv6": "fd7a:115c:a1e0::15",
+    "Hostname": "v6-only",
+    "GivenName": "v6-only",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "bob",
+      "DisplayName": "",
+      "Email": "bob@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/bob",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1
+  },
+  "20": {
+    "ID": 20,
+    "MachineKey": "mkey:2020202020202020202020202020202020202020202020202020202020202020",
+    "NodeKey": "nodekey:a202020202020202020202020202020202020202020202020202020202020202",
+    "DiscoKey": "discokey:b202020202020202020202020202020202020202020202020202020202020202",
+    "Endpoints": [
+      "192.168.1.50:41641",
+      "100.100.1.1:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": 1104,
+      "BackendLogID": "0000",
+      "OS": "AnUnusuallyLongOperatingSystemName",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "lan-only",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false,
+      "NetInfo": {
+        "WorkingIPv6": false,
+        "OSHasIPv6": true,
+        "WorkingICMPv4": true,
+        "DERPLatency": {
+          "1-v4": 0.02
+        },
+        "WorkingUDP": true,
+        "PreferredDERP": 2.5
+      }
+    },
+    "IPv4": "100.64.0.20",
+    "IPv6": "fd7a:115c:a1e0::20",
+    "Hostname": "lan-only",
+    "GivenName": "lan-only",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "bob",
+      "DisplayName": "",
+      "Email": "bob@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/bob",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 6
+  },
+  "99": {
+    "ID": 99,
+    "MachineKey": "mkey:9999999999999999999999999999999999999999999999999999999999999999",
+    "NodeKey": "nodekey:a999999999999999999999999999999999999999999999999999999999999999",
+    "DiscoKey": "discokey:b999999999999999999999999999999999999999999999999999999999999999",
+    "Endpoints": [
+      "198.51.100.99:41641"
+    ],
+    "Hostinfo": {
+      "IPNVersion": "1.104.2-t0000000-g0000000",
+      "BackendLogID": "0000",
+      "OS": "linux",
+      "OSVersion": "6.8.0",
+      "Package": "",
+      "DeviceModel": "",
+      "Hostname": "gone",
+      "Machine": "x86_64",
+      "GoArch": "amd64",
+      "GoArchVar": "",
+      "GoVersion": "go1.25.3",
+      "Services": [
+        {
+          "Proto": "peerapi4",
+          "Port": 50000
+        }
+      ],
+      "Userspace": false,
+      "UserspaceRouter": false,
+      "AppConnector": false,
+      "StateEncrypted": false
+    },
+    "IPv4": "100.64.0.99",
+    "IPv6": "fd7a:115c:a1e0::99",
+    "Hostname": "gone",
+    "GivenName": "gone",
+    "UserID": 1,
+    "User": {
+      "ID": 1,
+      "Name": "bob",
+      "DisplayName": "",
+      "Email": "bob@example.com",
+      "Provider": "oidc",
+      "ProviderIdentifier": {
+        "String": "https://id.example.com/bob",
+        "Valid": true
+      },
+      "ProfilePicURL": "",
+      "CreatedAt": "2026-01-01T00:00:00Z",
+      "UpdatedAt": "2026-01-01T00:00:00Z",
+      "DeletedAt": null
+    },
+    "RegisterMethod": "oidc",
+    "Tags": null,
+    "AuthKeyID": null,
+    "AuthKey": null,
+    "Expiry": null,
+    "LastSeen": "2026-10-25T10:00:00Z",
+    "ApprovedRoutes": [],
+    "CreatedAt": "2026-01-01T00:00:00Z",
+    "UpdatedAt": "2026-10-25T10:00:00Z",
+    "DeletedAt": null,
+    "IsOnline": true,
+    "Unhealthy": false,
+    "ActiveSessions": 1,
+    "SessionEpoch": 3
+  }
+}

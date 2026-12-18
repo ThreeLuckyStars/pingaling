@@ -1,0 +1,38 @@
+#!/bin/bash
+# Test stand-in for dpkg.
+#   -s headscale        STUB_DPKG=1 when headscale is not a .deb install
+#   --audit             (1.3) half-configured packages: STUB_DPKG_AUDIT=1, or after the apt-get stub's STUB_APT_INTERRUPT
+#                       or STUB_DK_APT_INTERRUPT
+#   [--force-...] --configure -a   finishes what an interrupted install left (STUB_DIR/dpkg.audit, dk.half);
+#                       STUB_DPKG_CONFIGURE_FAIL=1 fails it, leaving them
+#   --verify caddy      (1.3.9) STUB_CD_CUSTOM=1: the program isn't the package's own (a build with plugins)
+#   -i [...] <file.deb> installs the made-up package: its "headscale-deb X" line
+#                       becomes headscale's version (STUB_DIR/hsver); STUB_DPKG_FAIL=1 fails it
+printf '%s\n' "$*" >> "${STUB_DIR:?}/dpkg.argv"
+case " $* " in
+  *" --configure -a "*)
+    [ "${STUB_DPKG_CONFIGURE_FAIL:-}" != 1 ] || { echo "dpkg: error processing package docker-ce (--configure)" >&2; exit 1; }
+    rm -f "$STUB_DIR/dpkg.audit" "$STUB_DIR/dk.half"
+    exit 0 ;;
+esac
+case "${1:-}" in
+  -s) [ "${STUB_DPKG:-0}" = 0 ] ;;
+  -i)
+    for a in "$@"; do last=$a; done
+    [ "${STUB_DPKG_FAIL:-0}" != 1 ] || { echo "dpkg: error processing archive $last" >&2; exit 1; }
+    sed -n 's/^headscale-deb //p' "$last" > "$STUB_DIR/hsver"
+    # headscale's postinst starts the service as it installs (STUB_POSTINST_START=0: it doesn't); the
+    # marker in systemctl.argv shows where that happened among the stops and starts.
+    printf '#dpkg -i %s\n' "${last##*/}" >> "$STUB_DIR/systemctl.argv"
+    [ "${STUB_POSTINST_START:-1}" = 0 ] || echo 1 > "$STUB_DIR/hs.active"
+    # STUB_MIGRATE_DB: a database the new version changes as it starts (migrations run one way).
+    [ -z "${STUB_MIGRATE_DB:-}" ] || printf 'migrated\n' >> "$STUB_MIGRATE_DB" ;;
+  --print-architecture) echo amd64 ;;
+  --verify)
+    if [ "${STUB_CD_CUSTOM:-}" = 1 ]; then printf '??5?????? c /etc/caddy/Caddyfile\n??5??????   %s\n' "$(command -v caddy)"
+    else printf '??5?????? c /etc/caddy/Caddyfile\n'; fi ;;
+  # Smart One-tap (1.3): a package left half-configured (STUB_DPKG_AUDIT=1, or an install the apt-get stub cut short).
+  --audit) if [ "${STUB_DPKG_AUDIT:-}" = 1 ] || [ -e "$STUB_DIR/dpkg.audit" ]; then
+             printf 'The following packages are only half configured, probably due to problems\nconfiguring them the first time.\n openssl\n'; fi ;;
+  *) exit 1 ;;
+esac

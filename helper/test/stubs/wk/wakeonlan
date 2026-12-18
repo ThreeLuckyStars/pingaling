@@ -1,0 +1,8 @@
+#!/bin/bash
+# Test stand-in for etherwake and wakeonlan (Wake, helper 1.3.18): logs each send in <its name>.argv.
+#   STUB_WAKE_FAIL=1  refused
+#   STUB_WAKE_THEN    a node store file: the device comes online (the curl stand-in's STUB_STORE becomes it)
+printf '%s\n' "$*" >> "${STUB_DIR:?}/$(basename "$0").argv"
+[ "${STUB_WAKE_FAIL:-}" != 1 ] || { echo "$(basename "$0"): socket: Operation not permitted" >&2; exit 1; }
+[ -z "${STUB_WAKE_THEN:-}" ] || cp "$STUB_WAKE_THEN" "$STUB_STORE"
+exit 0

@@ -1,0 +1,67 @@
+{
+  "alerts": [
+    {
+      "id": "a1",
+      "title": "Server down · homelab",
+      "on": true,
+      "level": "time-sensitive",
+      "sendTo": [
+        "app:6f1c2a9e-1111-4222-8333-944445555666"
+      ],
+      "schedule": null,
+      "nodes": null,
+      "label": "Server down · homelab 🚨",
+      "msg": "When the server fails two checks in a row, about 10 minutes apart."
+    },
+    {
+      "id": "a2",
+      "title": "Still down · homelab",
+      "on": true,
+      "level": "active",
+      "sendTo": [
+        "app:6f1c2a9e-1111-4222-8333-944445555666"
+      ],
+      "schedule": {
+        "kind": "interval",
+        "value": "30 min"
+      },
+      "nodes": null
+    },
+    {
+      "id": "a9",
+      "title": "Exit node offline",
+      "on": true,
+      "level": "time-sensitive",
+      "sendTo": [
+        "app:6f1c2a9e-1111-4222-8333-944445555666"
+      ],
+      "schedule": null,
+      "nodes": null,
+      "label": "Exit node offline · name 📡",
+      "msg": "When an exit node you pick has been off the tailnet, or online but not carrying internet, for 10 minutes, and again when it's back.",
+      "watching": [
+        "4",
+        "5"
+      ]
+    }
+  ],
+  "destinations": [
+    {
+      "id": "app:6f1c2a9e-1111-4222-8333-944445555666",
+      "kind": "app",
+      "label": "iPhone",
+      "you": true
+    }
+  ],
+  "summary": {
+    "on": 10,
+    "total": 11
+  },
+  "reach": {
+    "devices": 1,
+    "notificationsOff": false,
+    "timeSensitiveOff": false,
+    "nobody": null,
+    "relay": null
+  }
+}

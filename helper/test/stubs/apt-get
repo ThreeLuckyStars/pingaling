@@ -1,0 +1,117 @@
+#!/bin/bash
+# Test stand-in for apt-get. The simulation (-s) answers from the lists
+# already here (STUB_APT, a file of `apt-get -s dist-upgrade` output; "fail"
+# for no answer); once an install went through (STUB_DIR/apt.installed, the
+# packages it named), STUB_APT_AFTER instead, when set, else STUB_APT less
+# the packages installed. Smart One-tap (1.3) also:
+#   update                          refreshes nothing (STUB_APT_UPDATE_FAIL=1: fails)
+#   --print-uris ... install        one made-up download a package, 4600000 bytes each
+#   install --download-only ...     STUB_APT_DL_FAIL=1: fails
+#   install ... tailscale=<v>       Tailscale <v> installed (STUB_DIR/tsver); STUB_APT_FAIL=1: fails
+#   install ... <packages>          the security fixes installed; STUB_APT_FAIL=1: fails;
+#                                   STUB_APT_INTERRUPT=1: fails partway (dpkg --audit then complains)
+#   install ... caddy=<v> | nginx=<v>   (1.3.9) that version installed (STUB_DIR/px.<name>, as dpkg-query reads it);
+#                                   STUB_PX_APT_FAIL=1: fails, nothing changed; STUB_PX_APT_INTERRUPT=1: the first one is
+#                                   cut off partway (the new version unpacked, dpkg interrupted)
+#   install ... unattended-upgrades (1.3.9) installed (STUB_UU_MARK: the program it puts in place); STUB_UU_APT_FAIL=1: fails
+#   clean                           (1.3.9) frees STUB_FREE_APT KB (STUB_DIR/df.freed, as df reads it)
+#   -s autoremove                   what autoremove would take: "Remv <name>" for each of STUB_AUTOREMOVE (comma-separated;
+#                                   default an old kernel and its modules)
+#   autoremove -y ...               frees STUB_FREE_AUTOREMOVE KB; STUB_AUTOREMOVE_FAIL=1: fails;
+#                                   STUB_AUTOREMOVE_INTERRUPT=1: cut off partway (dpkg --audit then complains)
+#   install ... fail2ban            installed: STUB_DIR/f2b.installed, and the fail2ban-client stand-in linked
+#                                   into STUB_F2B_LINK (a folder on the test's PATH); STUB_F2B_APT_FAIL=1: fails;
+#                                   with python3-systemd (alone too): STUB_DIR/pysd.installed
+# Like the real one, every install is refused while dpkg was interrupted (STUB_DIR/dpkg.audit), until
+# `dpkg --configure -a` finishes it (the dpkg stand-in).
+# Anything else is logged as unexpected.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/apt-get.argv"
+case " $* " in
+  *" -s "*autoremove*)
+    for p in $(printf '%s' "${STUB_AUTOREMOVE-linux-image-6.8.0-45-generic,linux-modules-6.8.0-45-generic}" | tr ',' ' '); do
+      printf 'Remv %s [6.8.0-45.45]\n' "$p"
+    done ;;
+  *" autoremove "*)
+    [ "${STUB_AUTOREMOVE_FAIL:-}" != 1 ] || { echo "E: Sub-process /usr/bin/dpkg returned an error code (1)"; exit 100; }
+    if [ "${STUB_AUTOREMOVE_INTERRUPT:-}" = 1 ]; then echo "dpkg: error processing package linux-image-6.8.0-45-generic (--remove)" >&2; : > "$STUB_DIR/dpkg.audit"; exit 100; fi
+    [ -z "${STUB_FREE_AUTOREMOVE:-}" ] || echo "$STUB_FREE_AUTOREMOVE" >> "$STUB_DIR/df.freed"
+    echo "Removing linux-image-6.8.0-45-generic ..." ;;
+  *" clean "*)
+    [ -z "${STUB_FREE_APT:-}" ] || echo "$STUB_FREE_APT" >> "$STUB_DIR/df.freed" ;;
+  *" -s "*dist-upgrade*)
+    [ "${STUB_APT:-}" != fail ] || exit 100
+    if [ -e "$STUB_DIR/apt.installed" ] && [ -n "${STUB_APT_AFTER:-}" ]; then cat "$STUB_APT_AFTER"
+    elif [ -e "$STUB_DIR/apt.installed" ]; then awk 'NR == FNR { done[$1] = 1; next } !($1 == "Inst" && done[$2])' "$STUB_DIR/apt.installed" "${STUB_APT:?}"
+    else cat "${STUB_APT:?}"; fi ;;
+  *" update "*)
+    [ "${STUB_APT_UPDATE_FAIL:-}" != 1 ] || { echo "E: Failed to fetch http://deb.example/dists/noble-security/InRelease  Temporary failure resolving 'deb.example'"; exit 100; }
+    echo "Reading package lists..." ;;
+  *" --print-uris "*)
+    for a in "$@"; do case "$a" in -* | install) ;; *) printf "'http://deb.example/pool/%s.deb' %s_1_amd64.deb 4600000 SHA256:00\n" "$a" "$a" ;; esac; done ;;
+  *" --download-only "*)
+    [ "${STUB_APT_DL_FAIL:-}" != 1 ] || { echo "E: Failed to fetch http://deb.example/pool/openssl.deb  404  Not Found"; exit 100; }
+    echo "Download complete and in download only mode" ;;
+  *" install "*" caddy="* | *" install "*" nginx="*)
+    if [ -e "$STUB_DIR/dpkg.audit" ]; then echo "E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the problem."; exit 100; fi
+    p='' v=''
+    for a in "$@"; do case "$a" in caddy=* | nginx=*) p=${a%%=*}; v=${a#*=} ;; esac; done
+    printf '%s\n' "$p=$v" >> "$STUB_DIR/px.pkgs"
+    [ "${STUB_PX_APT_FAIL:-}" != 1 ] || { echo "E: Sub-process /usr/bin/dpkg returned an error code (1)"; exit 100; }
+    if [ "${STUB_PX_APT_INTERRUPT:-}" = 1 ] && [ ! -e "$STUB_DIR/px.cut" ]; then
+      : > "$STUB_DIR/px.cut"; printf '%s' "$v" > "$STUB_DIR/px.$p"; : > "$STUB_DIR/dpkg.audit"
+      echo "dpkg: error processing package $p (--configure)" >&2; exit 100
+    fi
+    printf '%s' "$v" > "$STUB_DIR/px.$p"
+    : > "$STUB_DIR/px.installed"
+    echo "Setting up $p ($v) ..." ;;
+  *" install "*" fail2ban "*)
+    if [ -e "$STUB_DIR/dpkg.audit" ]; then echo "E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the problem."; exit 100; fi
+    [ "${STUB_F2B_APT_FAIL:-}" != 1 ] || { echo "E: Unable to locate package fail2ban"; exit 100; }
+    : > "$STUB_DIR/f2b.installed"
+    case " $* " in *" python3-systemd "*) : > "$STUB_DIR/pysd.installed" ;; esac
+    if [ -n "${STUB_F2B_LINK:-}" ]; then mkdir -p "$STUB_F2B_LINK"; ln -sf "$(cd "$(dirname "$0")" && pwd)/f2b/fail2ban-client" "$STUB_F2B_LINK/fail2ban-client"; fi
+    echo "Setting up fail2ban (1.0.2-3ubuntu0.1) ..." ;;
+  *" install "*" python3-systemd "*)
+    [ "${STUB_F2B_APT_FAIL:-}" != 1 ] || { echo "E: Unable to locate package python3-systemd"; exit 100; }
+    : > "$STUB_DIR/pysd.installed"
+    echo "Setting up python3-systemd (235-1build4) ..." ;;
+  *" install "*" unattended-upgrades "*)
+    if [ -e "$STUB_DIR/dpkg.audit" ]; then echo "E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the problem."; exit 100; fi
+    [ "${STUB_UU_APT_FAIL:-}" != 1 ] || { echo "E: Unable to locate package unattended-upgrades"; exit 100; }
+    if [ -n "${STUB_UU_MARK:-}" ]; then mkdir -p "$(dirname "$STUB_UU_MARK")"; printf '#!/bin/sh\n' > "$STUB_UU_MARK"; chmod 755 "$STUB_UU_MARK"; fi
+    : > "$STUB_DIR/uu.installed"
+    echo "Setting up unattended-upgrades (2.9.1+nmu4ubuntu1) ..." ;;
+  *" install "*docker-ce=*)
+    # Docker (1.3.5): each name=version (a bare name: that repository's newest, 9.9.9-1) into STUB_DIR/dk.pkgs, as
+    # dpkg-query reads it. STUB_DK_APT_FAIL=1: fails, nothing changed. STUB_DK_APT_INTERRUPT=1: the first one is cut
+    # off partway, as a timeout or a lost connection does: the new versions unpacked, left half-configured
+    # (STUB_DIR/dk.half), and dpkg interrupted (STUB_DIR/dpkg.audit).
+    if [ -e "$STUB_DIR/dpkg.audit" ]; then echo "E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the problem."; exit 100; fi
+    [ "${STUB_DK_APT_FAIL:-}" != 1 ] || { echo "E: Sub-process /usr/bin/dpkg returned an error code (1)"; exit 100; }
+    db="$STUB_DIR/dk.pkgs"
+    [ -e "$db" ] || printf '%s\n' "${STUB_DK_SET:-}" | tr ',' '\n' | awk 'NF' > "$db"
+    cut=0
+    if [ "${STUB_DK_APT_INTERRUPT:-}" = 1 ] && [ ! -e "$STUB_DIR/dk.cut" ]; then cut=1; : > "$STUB_DIR/dk.cut"; fi
+    for a in "$@"; do
+      case "$a" in -* | install | Dpkg::* | DPkg::*) continue ;; esac
+      n=${a%%=*}; v=${a#*=}; [ "$v" != "$a" ] || v=9.9.9-1
+      awk -F= -v n="$n" '$1 != n' "$db" > "$db.tmp"; printf '%s=%s\n' "$n" "$v" >> "$db.tmp"; mv "$db.tmp" "$db"
+      [ "$cut" = 0 ] || printf '%s\n' "$n" >> "$STUB_DIR/dk.half"
+    done
+    if [ "$cut" = 1 ]; then echo "dpkg: error processing package docker-ce (--configure)" >&2; : > "$STUB_DIR/dpkg.audit"; exit 100; fi
+    : > "$STUB_DIR/dk.installed"
+    echo "Setting up docker-ce ..." ;;
+  *" install "*tailscale=*)
+    [ "${STUB_APT_FAIL:-}" != 1 ] || { echo "E: Sub-process /usr/bin/dpkg returned an error code (1)"; exit 100; }
+    for a in "$@"; do case "$a" in tailscale=*) v=${a#tailscale=} ;; esac; done
+    # STUB_TS_BAD: a version that installs but never comes back Running.
+    printf '%s\n' "$v" > "$STUB_DIR/tsver" ;;
+  *" install "*)
+    if [ "${STUB_APT_INTERRUPT:-}" = 1 ]; then echo "dpkg: error processing package openssl (--configure)" >&2; : > "$STUB_DIR/dpkg.audit"; exit 100; fi
+    [ "${STUB_APT_FAIL:-}" != 1 ] || { echo "E: Unable to correct problems, you have held broken packages." ; exit 100; }
+    [ -z "${STUB_APT_SLEEP:-}" ] || sleep "$STUB_APT_SLEEP"
+    for a in "$@"; do case "$a" in -* | install | Dpkg::* | DPkg::*) ;; *) printf '%s\n' "$a" ;; esac; done >> "$STUB_DIR/apt.installed"
+    [ -z "${STUB_REBOOT_AFTER:-}" ] || { mkdir -p "$STUB_REBOOT_AFTER/run"; : > "$STUB_REBOOT_AFTER/run/reboot-required"; printf 'linux-image-6.8.0-49-generic\n' > "$STUB_REBOOT_AFTER/run/reboot-required.pkgs"; }
+    echo "Setting up openssl (3.0.13-0ubuntu3.5) ..." ;;
+  *) echo "apt-get stub: unexpected $*" >> "$STUB_DIR/unexpected"; exit 1 ;;
+esac

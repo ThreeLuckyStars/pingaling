@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies goes to the builder.
+*
+!dist/watcher.js
+!dist/manifest.json
+!node/*.mjs
+!node/package.json
+!node/LICENSE
+!node/THIRD-PARTY-NOTICES
+!node/licenses/node-LICENSE.txt
+!node/licenses/lists_vpn-LICENSE.txt
+!assets/fonts/Michroma-OFL.txt
+!assets/fonts/ChakraPetch-OFL.txt

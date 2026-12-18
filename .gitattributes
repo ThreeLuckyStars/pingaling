@@ -1,0 +1,10 @@
+# Line endings stay LF everywhere: the helper's signature and the bundle's SHA-256 cover exact bytes.
+* text=auto eol=lf
+
+# Built or generated, never edited by hand: collapsed in diffs and left out of the language stats.
+watcher/dist/** linguist-generated=true
+watcher/src/generated/** linguist-generated=true
+
+# Binary assets.
+*.woff2 binary
+*.png binary

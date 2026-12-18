@@ -1,0 +1,18 @@
+#!/bin/bash
+# Test stand-in for comm as Ubuntu 26.04 ships it (uutils coreutils): it checks each input is in sorted order, in its
+# own locale, and stops with "file N is not in sorted order" when it isn't. In en_US.UTF-8, uutils sort and comm don't
+# agree (libc6, libc6-dev, libc-bin), so a security install there found nothing to do (2026-12-09). The helper runs
+# every comm, and every sort that feeds one, under LC_ALL=C; here a comm run any other way, or fed a list not in C
+# order, fails the same way. Then the real comm.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/comm.argv"
+[ "${LC_ALL:-}" = C ] || { echo "comm: file 1 is not in sorted order (not run under LC_ALL=C)" >&2; exit 1; }
+tmp=$(mktemp -d) || exit 1
+opts=() n=0
+for a in "$@"; do
+  if [ "$a" != - ] && [ "${a#-}" != "$a" ]; then opts+=("$a"); continue; fi
+  n=$((n + 1))
+  if [ "$a" = - ]; then cat > "$tmp/$n"; else cat -- "$a" > "$tmp/$n" 2>/dev/null || : > "$tmp/$n"; fi
+  LC_ALL=C sort -c "$tmp/$n" 2>/dev/null || { echo "comm: file $n is not in sorted order" >&2; rm -rf "$tmp"; exit 1; }
+done
+/usr/bin/comm "${opts[@]}" "$tmp/1" "$tmp/2"; rc=$?
+rm -rf "$tmp"; exit $rc

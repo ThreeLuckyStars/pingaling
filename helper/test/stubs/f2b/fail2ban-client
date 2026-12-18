@@ -1,0 +1,34 @@
+#!/bin/bash
+# Test stand-in for fail2ban-client (1.3.4: SSH's guard counts only with fail2ban's sshd jail up, and Turn
+# on the brute-force guard), on PATH only in its tests (stubs/f2b; the apt-get stand-in links it into STUB_F2B_LINK
+# when it installs fail2ban).
+#   status sshd   the jail is up when STUB_GUARD=fail2ban or STUB_F2B=on, or (STUB_F2B=after, the default) once the
+#                 helper's drop-in is in place (<PINGALING_HELPER_SYS>/etc/fail2ban/jail.d/pingaling-sshd.local);
+#                 STUB_F2B=never: never
+#   -t            the configuration test: passes, unless STUB_F2B_T=fail (always fails) or
+#                 STUB_F2B_T=noknown (fails while the drop-in uses %(known/...)s: nothing was set before); each time,
+#                 the drop-in as it was is appended to STUB_DIR/f2b.tested
+printf '%s\n' "$*" >> "${STUB_DIR:?}/fail2ban-client.argv"
+drop="${PINGALING_HELPER_SYS:-}/etc/fail2ban/jail.d/pingaling-sshd.local"
+case "$*" in
+  "status sshd")
+    up=0
+    if [ "${STUB_GUARD:-}" = fail2ban ] || [ "${STUB_F2B:-}" = on ]; then up=1
+    elif [ "${STUB_F2B:-after}" = after ] && [ -e "$drop" ]; then up=1; fi
+    if [ "$up" = 1 ]; then
+      printf 'Status for the jail: sshd\n|- Filter\n|  |- Currently failed:\t0\n`- Actions\n   |- Currently banned:\t0\n'
+    else
+      echo "ERROR   NOK: ('sshd',)" >&2; echo "Sorry but the jail 'sshd' does not exist"; exit 255
+    fi ;;
+  -t)
+    { echo "--"; cat "$drop" 2>/dev/null; } >> "$STUB_DIR/f2b.tested"
+    case "${STUB_F2B_T:-}" in
+      fail) echo "ERROR  Failed during configuration: Have not found any log file for sshd jail" >&2; exit 255 ;;
+      noknown)
+        if grep -q '%(known/' "$drop" 2>/dev/null; then
+          echo "ERROR  Failed during configuration: Bad value substitution: option 'ignoreip' in section 'sshd' contains an interpolation key 'known/ignoreip' which is not a valid option name." >&2; exit 255
+        fi ;;
+    esac
+    echo "OK: configuration test is successful" ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "version": "1.0.3",
+  "storage": {
+    "ok": true,
+    "ms": 41
+  },
+  "relay": {
+    "ok": true,
+    "ms": 88
+  },
+  "clockSkewMs": 12
+}

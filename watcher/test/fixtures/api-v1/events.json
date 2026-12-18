@@ -1,0 +1,11 @@
+{
+  "events": [
+    {
+      "at": 1761290000000,
+      "kind": "device-off",
+      "name": "nas-garage",
+      "ms": 360000
+    }
+  ],
+  "until": 1761300000000
+}

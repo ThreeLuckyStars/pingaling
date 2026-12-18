@@ -1,0 +1,7 @@
+#!/bin/bash
+# Test stand-in for rpm -qf <path>: STUB_TS_PKG=rpm says the tailscale package owns it.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/rpm.argv"
+case "$1" in
+  -qf) if [ "${STUB_TS_PKG:-}" = rpm ]; then echo "tailscale-1.104.2-1.x86_64"; else echo "file $2 is not owned by any package"; exit 1; fi ;;
+  *) exit 1 ;;
+esac

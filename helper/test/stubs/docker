@@ -1,0 +1,236 @@
+#!/bin/bash
+# Test stand-in for docker.
+#   STUB_DOCKER_PS        what `docker ps --format '{{.Names}} {{.Image}}'` prints ("|" for the space)
+#   STUB_COMPOSE_LABEL    the compose config_files label ("" for plain docker)
+#   STUB_COMPOSE_PROJECT  the compose project label (homelab); STUB_COMPOSE_SERVICE its service (headscale)
+#   STUB_MOUNT_SRC        host folder mounted at /etc/headscale
+#   STUB_DATA_SRC         host folder mounted at /var/lib/headscale (/srv/data)
+#   STUB_CTR_STATE        the container's State.Status (running)
+#   STUB_CTR_IMAGE        the container's Config.Image (headscale/headscale:0.29.5)
+#   STUB_MANIFEST_MISSING an image `manifest inspect` doesn't find
+#   STUB_DOCKER_VERSION   the engine's version (`version --format`); unset: no engine answers
+#   STUB_CTR_CADDY        what `caddy version` says inside a container (v2.10.2 h1:...)
+#   STUB_CTR_LABEL        a container image's org.opencontainers.image.version label
+#   STUB_CTR_ROOT         a folder that stands in for a container's / (`exec <name> cat <path>`; 1.3.24: and
+#                         `cp -L <name>:<path> -`, a link followed inside that folder, as Docker does in a container)
+#   STUB_CTR_NOCAT=1      (1.3.24) headscale's own image: no shell and no cat (`exec <name> cat` fails)
+#   STUB_CTR_NOCP=1       (1.3.24) a docker command with no `cp -L` (Podman's)
+#   STUB_DOCKER_CTRS      container health (1.3): a fixture of the containers, one a line, tab-separated:
+#                         id, name, state, exit code, out of memory, restarts, restart policy, health
+#                         (`ps -aq` lists the ids, `inspect --format` the rest, as the template asks)
+#   STUB_DOCKER_ERR       a file whose words `ps -aq` prints on stderr before failing (permission denied, no daemon)
+#   STUB_DOCKER_PODMAN    1: this is Podman's docker-compatible CLI (`--version` says podman; names have no "/")
+#   STUB_DOCKER_OLDHEALTH 1: an older Podman, whose inspect has no State.Health
+#   STUB_CTR_RUNS         the server checks (1.3.5): what a running container was made from and runs, when that
+#                         isn't simply its STUB_DOCKER_PS image: "name=Config.Image=Image" words, ";" between them
+#                         (a tag pulled newer since: `ps` shows only an id, the container still runs the older build)
+#   STUB_CTR_PLAT         (1.3.17) the containerd image store: the platform manifest each container was made from
+#                         (ImageManifestDescriptor's digest), "name=sha256:<hex>" words, ";" between them; unset: none
+#                         (overlay2, or Docker before 28), and Podman's inspect refuses the field
+#   (1.3.9) `builder prune -f` and `image prune -f` free STUB_FREE_BUILDER and STUB_FREE_IMAGES KB (STUB_DIR/df.freed);
+#   `restart -- <name>` (STUB_CTR_RESTART_FAIL=1: refused) marks it restarted (STUB_DIR/ctr.<name>); an inspect with the
+#   ctr: template says "ctr:<state>:<exit>:<restarts>:<health>": from STUB_DOCKER_CTRS before, after a restart
+#   STUB_CTR_AFTER (running), STUB_CTR_AFTER_X (0), restarts counting up each look with STUB_CTR_LOOP=1, and
+#   STUB_CTR_AFTER_HEALTH (none; "slow": starting for two looks, then healthy)
+# STUB_DOCKER_PS lines are separated by ";", fields by "|".
+# `compose ... up -d <service>` runs the service's image from the compose
+# file: its tag becomes headscale's version (STUB_DIR/hsver).
+# (Run as podman, a link to this stand-in, it logs to podman.argv.)
+printf '%s\n' "$*" >> "${STUB_DIR:?}/$(basename "$0").argv"
+# Container health (1.3): the environment must not point docker anywhere but this server's own socket.
+if [ -n "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${CONTAINER_HOST:-}" ]; then echo "DOCKER_HOST=${DOCKER_HOST:-} DOCKER_CONTEXT=${DOCKER_CONTEXT:-}" >> "$STUB_DIR/docker.env"; fi
+case "${1:-}" in
+  --version)
+    if [ "${STUB_DOCKER_PODMAN:-}" = 1 ] || [ "$(basename "$0")" = podman ]; then echo "podman version 5.2.3"; else echo "Docker version 29.9.3, build 0a1b2c3"; fi ;;
+  exec)
+    # (1.3.17) `exec -i <name> headscale …`: the access rules go in on stdin.
+    shift; [ "${1:-}" != -i ] || shift; ctr=${1:-}; shift
+    if [ "${1:-}" = headscale ]; then shift; exec headscale "$@"; fi
+    # (1.3.8, exits) `exec <name> tailscale [--socket=…] status --json --peers=false`: that container's own node key, from
+    # STUB_CTR_TSKEY ("name=nodekey:…;…"); a container not there has no Tailscale.
+    if [ "${1:-}" = tailscale ]; then
+      k=$(printf ';%s;' "${STUB_CTR_TSKEY:-}" | tr ';' '\n' | sed -n "s/^$ctr=//p" | head -n 1)
+      [ -n "$k" ] || exit 1
+      printf '{"Self":{"PublicKey":"%s","HostName":"%s"}}\n' "$k" "$ctr"; exit 0
+    fi
+    # A WireGuard container (helper 1.2.0): its wg, and the files under STUB_CTR_ROOT.
+    if [ "${1:-}" = wg ]; then shift; exec wg "$@"; fi
+    if [ "${1:-}" = cat ] && [ "${STUB_CTR_NOCAT:-}" = 1 ]; then
+      echo 'OCI runtime exec failed: exec failed: unable to start container process: exec: "cat": executable file not found in $PATH: unknown' >&2; exit 126
+    fi
+    if [ "${1:-}" = cat ]; then [ -n "${STUB_CTR_ROOT:-}" ] && [ -r "$STUB_CTR_ROOT$2" ] && exec cat "$STUB_CTR_ROOT$2"; exit 1; fi
+    if [ "${1:-}" = caddy ] && [ "${2:-}" = version ]; then echo "${STUB_CTR_CADDY:-v2.10.2 h1:Q2xvY2s=}"; exit 0; fi
+    exit 1 ;;
+  # (1.3.24) `cp -L <name>:<path> -`: the file as a tar on stdout, from STUB_CTR_ROOT, each link on the way followed
+  # inside that folder (an absolute one from its top, never above it), as Docker follows one inside the container's own
+  # root. A folder or a pipe goes as itself; nothing there: Docker's words.
+  cp)
+    [ "${STUB_CTR_NOCP:-}" != 1 ] || { echo "Error: unknown shorthand flag: 'L' in -L" >&2; exit 125; }
+    [ "${2:-}" = -L ] && [ "${4:-}" = - ] || exit 1
+    name=${3%%:*} src=${3#*:}
+    rest=${src#/} out='' n=0 f=''
+    if [ -n "${STUB_CTR_ROOT:-}" ]; then
+      while [ -n "$rest" ]; do
+        c=${rest%%/*}
+        if [ "$c" = "$rest" ]; then rest=''; else rest=${rest#*/}; fi
+        case "$c" in '' | .) continue ;; ..) out=${out%/*}; continue ;; esac
+        if [ -L "$STUB_CTR_ROOT$out/$c" ]; then
+          n=$((n + 1)); [ "$n" -le 40 ] || break
+          t=$(readlink "$STUB_CTR_ROOT$out/$c")
+          case "$t" in /*) out=''; rest="${t#/}${rest:+/$rest}" ;; *) rest="$t${rest:+/$rest}" ;; esac
+        else
+          out="$out/$c"
+        fi
+      done
+      f=$STUB_CTR_ROOT$out
+    fi
+    if [ -n "$f" ] && [ -f "$f" ] && [ ! -L "$f" ]; then
+      d=$(mktemp -d "$STUB_DIR/cp.XXXXXX"); cp "$f" "$d/${src##*/}"
+      COPYFILE_DISABLE=1 tar -cf - -C "$d" "${src##*/}"; rc=$?; rm -rf "$d"; exit "$rc"
+    elif [ -n "$f" ] && { [ -d "$f" ] || [ -p "$f" ]; }; then
+      COPYFILE_DISABLE=1 tar -cf - -C "${f%/*}" "${f##*/}"
+    else
+      echo "Error response from daemon: Could not find the file $src in container $name" >&2; exit 1
+    fi ;;
+  version)
+    [ -n "${STUB_DOCKER_VERSION:-}" ] || exit 1
+    echo "$STUB_DOCKER_VERSION" ;;
+  # (1.3.16) `run --rm … <image> configtest|check config …`: the new release's own config check, logged in
+  # configtest.argv; STUB_CONFIGTEST_FAIL: its error line (exit 1); STUB_CONFIGTEST_RC: another exit code.
+  run)
+    printf '%s\n' "$*" >> "$STUB_DIR/configtest.argv"
+    # What the check's own folder (-v <folder>:/pingaling-check) holds: its names in cfgcheck.ls, the
+    # keys' bytes in cfgcheck.keys.
+    prev=''
+    for a in "$@"; do
+      if [ "$prev" = -v ]; then case "$a" in *:/pingaling-check) ck=${a%:/pingaling-check}
+        ls -1 "$ck" > "$STUB_DIR/cfgcheck.ls" 2>/dev/null; cat "$ck"/*.key > "$STUB_DIR/cfgcheck.keys" 2>/dev/null ;; esac; fi
+      prev=$a
+    done
+    # (1.3.17) The new image's own policy check: STUB_POLCHECK_FAIL, a file of its output (exit 1).
+    case "$*" in *" policy check -f "* | *" check policy "*) if [ -f "${STUB_POLCHECK_FAIL:-}" ]; then cat "$STUB_POLCHECK_FAIL" >&2; exit 1; fi; exit 0 ;; esac
+    if [ -f "${STUB_CONFIGTEST_FAIL:-}" ]; then cat "$STUB_CONFIGTEST_FAIL" >&2; exit 1; fi
+    if [ -n "${STUB_CONFIGTEST_FAIL:-}" ]; then printf '%s\n' "$STUB_CONFIGTEST_FAIL" >&2; exit 1; fi
+    exit "${STUB_CONFIGTEST_RC:-0}" ;;
+  logs)
+    # (1.3.11, Explain the log) `logs --tail <n> -- <name>`: STUB_CTR_LOGS (a file), the container's last lines.
+    [ -z "${STUB_CTR_LOGS:-}" ] || cat "$STUB_CTR_LOGS" ;;
+  restart)
+    n=${!#}
+    [ "${STUB_CTR_RESTART_FAIL:-}" != 1 ] || { echo "Error response from daemon: Cannot restart container $n: driver failed programming external connectivity" >&2; exit 1; }
+    : > "$STUB_DIR/ctr.$n"; echo "$n" ;;
+  builder)
+    [ "${2:-}" = prune ] || exit 1
+    [ -z "${STUB_FREE_BUILDER:-}" ] || echo "$STUB_FREE_BUILDER" >> "$STUB_DIR/df.freed"
+    echo "Total:	0B" ;;
+  inspect)
+    case "$*" in
+      *'ctr:{{.State.Status}}'*)
+        n=${!#}
+        if [ -e "$STUB_DIR/ctr.$n" ]; then
+          rc=0
+          if [ "${STUB_CTR_LOOP:-}" = 1 ]; then rc=$(( $(cat "$STUB_DIR/ctr.n" 2>/dev/null || echo 0) + 1 )); echo "$rc" > "$STUB_DIR/ctr.n"; fi
+          h=${STUB_CTR_AFTER_HEALTH:-}
+          if [ "$h" = slow ]; then k=$(( $(cat "$STUB_DIR/ctr.h" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$STUB_DIR/ctr.h"; if [ "$k" -le 2 ]; then h=starting; else h=healthy; fi; fi
+          echo "ctr:${STUB_CTR_AFTER:-running}:${STUB_CTR_AFTER_X:-0}:$rc:$h"
+        else
+          [ -n "${STUB_DOCKER_CTRS:-}" ] || { echo "Error: No such object: $n" >&2; exit 1; }
+          awk -F '\t' -v n="$n" '$2 == n { print "ctr:" $3 ":" $4 ":" $6 ":" $8; f = 1; exit } END { exit !f }' "$STUB_DOCKER_CTRS" ||
+            { echo "Error: No such object: $n" >&2; exit 1; }
+        fi ;;
+      # The server checks (1.3.5): each running container's name, the image it was made from and the image it runs
+      # (STUB_CTR_RUNS, else its STUB_DOCKER_PS image for both: an image's id stands in as its reference).
+      *'{{.Name}} {{.Config.Image}} {{.Image}}'*)
+        shift
+        while [ $# -gt 0 ]; do case "$1" in --type | --format | -f) shift 2 ;; *) break ;; esac; done
+        for id in "$@"; do
+          run=$(printf '%s\n' "${STUB_CTR_RUNS:-}" | tr ';' '\n' | awk -F= -v n="$id" '$1 == n { print $2 " " $3; exit }')
+          [ -n "$run" ] || run=$(printf '%s\n' "${STUB_DOCKER_PS:-}" | tr ';' '\n' | awk -F'|' -v n="$id" '$1 == n { print $2 " " $2; exit }')
+          [ -n "$run" ] || { echo "Error: No such container: $id" >&2; exit 1; }
+          printf '/%s %s\n' "$id" "$run"
+        done ;;
+      # (1.3.17) The containerd image store's platform manifest, for one container (STUB_CTR_PLAT).
+      *ImageManifestDescriptor*)
+        if [ "${STUB_DOCKER_PODMAN:-}" = 1 ] || [ "$(basename "$0")" = podman ]; then
+          echo "Error: template: inspect:1:7: executing \"inspect\" at <.ImageManifestDescriptor>: can't evaluate field ImageManifestDescriptor" >&2; exit 125
+        fi
+        printf '%s\n' "${STUB_CTR_PLAT:-}" | tr ';' '\n' | awk -F= -v n="${!#}" '$1 == n { print $2; exit }' ;;
+      *RestartCount*)
+        [ -n "${STUB_DOCKER_CTRS:-}" ] || exit 1
+        case "$*" in *State.Health*) if [ "${STUB_DOCKER_OLDHEALTH:-}" = 1 ]; then
+          echo 'Error: template: inspect:1:133: executing "inspect" at <.State.Health>: can'"'"'t evaluate field Health in type *define.InspectContainerState' >&2; exit 125; fi ;; esac
+        slash=/; if [ "${STUB_DOCKER_PODMAN:-}" = 1 ] || [ "$(basename "$0")" = podman ]; then slash=''; fi
+        hl=1; case "$*" in *State.Health*) ;; *) hl=0 ;; esac
+        shift
+        while [ $# -gt 0 ]; do case "$1" in --type | --format) shift 2 ;; *) break ;; esac; done
+        miss=0
+        for id in "$@"; do
+          awk -F '\t' -v OFS='\t' -v id="$id" -v s="$slash" -v hl="$hl" '$1 == id { print s $2, $3, $4, $5, $6, $7, (hl ? $8 : ""); f = 1 } END { exit !f }' "$STUB_DOCKER_CTRS" || miss=1
+        done
+        [ "$miss" = 0 ] || { echo "Error: No such object" >&2; exit 1; } ;;
+      *image.version*) printf '%s\n' "${STUB_CTR_LABEL:-}" ;;
+      # Docker's update (1.3.5): a container's health, or its state without one (STUB_CTR_HEALTH, healthy).
+      *State.Health.Status*) echo "${STUB_CTR_HEALTH:-healthy}" ;;
+      *State.Pid*) echo 4242 ;;
+      *State.Status*) echo "${STUB_CTR_STATE:-running}" ;;
+      *config_files*) printf '%s\n' "${STUB_COMPOSE_LABEL:-}" ;;
+      *compose.project\"*) printf '%s\n' "${STUB_COMPOSE_PROJECT-homelab}" ;;
+      *compose.service\"*) printf '%s\n' "${STUB_COMPOSE_SERVICE:-headscale}" ;;
+      *Config.Image*) printf '%s\n' "${STUB_CTR_IMAGE:-headscale/headscale:0.29.5}" ;;
+      # the container's environment: STUB_CTR_ENV, one VAR=value a line ("\n" between).
+      *Config.Env*) [ -z "${STUB_CTR_ENV:-}" ] || printf '%b\n' "$STUB_CTR_ENV" ;;
+      # STUB_MOUNT_ONE: the one-file mount "<host file>|<container file>" ahead of the others (more
+      # than one: "\n" between).
+      *Mounts*) [ -z "${STUB_MOUNT_ONE:-}" ] || printf '%b\n' "$STUB_MOUNT_ONE"
+        [ -z "${STUB_MOUNT_SRC:-}" ] || printf '%s|/etc/headscale\n%s|/var/lib/headscale\n' "$STUB_MOUNT_SRC" "${STUB_DATA_SRC:-/srv/data}" ;;
+    esac ;;
+  ps)
+    if [ "${2:-}" = -aq ]; then
+      if [ -n "${STUB_DOCKER_ERR:-}" ]; then cat "$STUB_DOCKER_ERR" >&2; exit 1; fi
+      [ -z "${STUB_DOCKER_CTRS:-}" ] || awk -F '\t' 'NF >= 7 { print $1 }' "$STUB_DOCKER_CTRS"
+      exit 0
+    fi
+    # The running containers, by "id" (their STUB_DOCKER_PS names stand in for the ids).
+    if [ "${2:-}" = -q ]; then [ -z "${STUB_DOCKER_PS:-}" ] || printf '%s\n' "$STUB_DOCKER_PS" | tr ';' '\n' | awk -F'|' 'NF { print $1 }'; exit 0; fi
+    [ -z "${STUB_DOCKER_PS:-}" ] || printf '%s\n' "$STUB_DOCKER_PS" | tr '|;' ' \n' ;;
+  # (1.3.8, the timeline) `events --since <t> --until <t> … --format …`: STUB_DOCKER_EVENTS (a file, "<time> <action>
+  # <name>" lines), those from --since on.
+  events)
+    since=$(printf '%s\n' "$*" | sed -n 's/.*--since \([0-9]*\).*/\1/p')
+    [ -z "${STUB_DOCKER_EVENTS:-}" ] || awk -v s="${since:-0}" '$1 + 0 >= s + 0' "$STUB_DOCKER_EVENTS" ;;
+  manifest)
+    [ "${3:-}" != "${STUB_MANIFEST_MISSING:-}" ] || { echo "no such manifest: $3" >&2; exit 1; }
+    echo '{"schemaVersion":2}' ;;
+  compose)
+    shift
+    files=''
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -f) files="$files $2"; shift 2 ;;
+        -p) shift 2 ;;
+        *) break ;;
+      esac
+    done
+    case "${1:-}" in
+      up)
+        [ "${STUB_COMPOSE_UP_FAIL:-}" != 1 ] || exit 1
+        for f in $files; do
+          img=$(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$f" | head -n 1)
+          [ -z "$img" ] || { printf '%s\n' "${img##*:}" | sed 's/^v//' > "$STUB_DIR/hsver"; break; }
+        done ;;
+      stop) ;;
+      *) exit 1 ;;
+    esac ;;
+  # Server checks (1.3.5): `image inspect -f '{{join .RepoDigests " "}}' <ref>`, from STUB_IMG_DIGESTS (a file, one
+  # "<ref> <repo@digest>..." a line; a ref not there has none, as an image built here).
+  image)
+    if [ "${2:-}" = prune ]; then
+      [ -z "${STUB_FREE_IMAGES:-}" ] || echo "$STUB_FREE_IMAGES" >> "$STUB_DIR/df.freed"
+      echo "Total reclaimed space: 0B"; exit 0
+    fi
+    [ "${2:-}" = inspect ] || exit 1
+    ref=${5:-}
+    [ -n "${STUB_IMG_DIGESTS:-}" ] || exit 0
+    awk -v r="$ref" '$1 == r { $1 = ""; sub(/^ /, ""); print; exit }' "$STUB_IMG_DIGESTS" ;;
+  *) exit 1 ;;
+esac

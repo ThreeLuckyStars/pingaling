@@ -1,0 +1,77 @@
+#!/bin/bash
+# Test stand-in for the tailscale CLI.
+#   STUB_TS_STATUS  exit code of `status` (0)
+#   STUB_TS_SELFKEY this server's node key in `status --json` (node 1's in the fixture store)
+#   STUB_TS_IPS     what `ip` prints (this server's tailnet addresses)
+#   STUB_PINGS      folder of `ping` outputs, one file per address
+#   (1.3, Smart One-tap)
+#   STUB_TS_STATE   BackendState in `status --json` (Running)
+#   STUB_TS_BAD     a version that, once installed, never says Running
+#   STUB_TS_DRY     exit code of `update --dry-run` (0); STUB_TS_UPD_FAIL=1: `update --yes` fails
+#                   (`update --yes` writes the umask it ran with to STUB_DIR/ts.umask)
+#   (1.3.8, the MagicDNS boot trap)
+#   STUB_TS_CORPDNS `debug prefs`' CorpDNS: true or false (false); "none" leaves it out, "fail" exits 1
+# `version` says STUB_DIR/tsver once an update wrote one, else 1.104.2.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/tailscale.argv"
+case "${1:-}" in
+  status)
+    [ "${STUB_TS_STATUS:-0}" = 0 ] || exit "$STUB_TS_STATUS"
+    case "$*" in
+      *--json*)
+        st=${STUB_TS_STATE:-Running}
+        if [ -n "${STUB_TS_BAD:-}" ] && [ "$(cat "$STUB_DIR/tsver" 2>/dev/null)" = "$STUB_TS_BAD" ]; then st=Stopped; fi
+        printf '{"Self":{"PublicKey":"%s","HostName":"homelab-box"},"BackendState":"%s"}\n' \
+        "${STUB_TS_SELFKEY-nodekey:a111111111111111111111111111111111111111111111111111111111111111}" "$st" ;;
+    esac ;;
+  ip) printf '%s\n' "${STUB_TS_IPS:-100.64.0.1
+fd7a:115c:a1e0::1}" ;;
+  ping)
+    # (1.3.9, packet loss) an address with no file in STUB_PINGS: every probe (--c) times out, as an online device that
+    # doesn't answer; one in STUB_PING_UNKNOWN (comma-separated): refused at once, as a device this server can't see.
+    c=10 prev=''
+    for a in "$@"; do last=$a; [ "$prev" != --c ] || c=$a; prev=$a; done
+    printf '%s\n' "$last" >> "$STUB_DIR/pinged"
+    if printf ',%s,' "${STUB_PING_UNKNOWN:-}" | grep -qF ",$last,"; then echo "no matching peer" >&2; exit 1; fi
+    if [ -f "${STUB_PINGS:-/nonexistent}/$last" ]; then cat "$STUB_PINGS/$last"
+    else i=0; while [ "$i" -lt "$c" ]; do echo "ping \"$last\" timed out"; i=$((i + 1)); done; echo "no reply" >&2; exit 1; fi ;;
+  # (1.3.8, server control) STUB_PEER_RELAY: a file `debug peer-relay-sessions` prints (unset: an older Tailscale,
+  # refused); STUB_DERP_MAP: what `debug derp-map` prints (unset: refused).
+  debug)
+    case "${2:-}" in
+      prefs)
+        cd=${STUB_TS_CORPDNS:-false}
+        [ ! -s "$STUB_DIR/ts.corpdns" ] || cd=$(cat "$STUB_DIR/ts.corpdns")
+        case "$cd" in
+          fail) exit 1 ;;
+          none) printf '{"ControlURL":"https://hs.example.net","RouteAll":false}\n' ;;
+          *) printf '{"ControlURL":"https://hs.example.net","RouteAll":false,"CorpDNS":%s}\n' "$cd" ;;
+        esac
+        exit 0 ;;
+      peer-relay-sessions) [ -n "${STUB_PEER_RELAY:-}" ] && [ -r "$STUB_PEER_RELAY" ] && exec cat "$STUB_PEER_RELAY"; echo "unknown subcommand" >&2; exit 1 ;;
+      derp-map) [ -n "${STUB_DERP_MAP:-}" ] && [ -r "$STUB_DERP_MAP" ] && exec cat "$STUB_DERP_MAP"; exit 1 ;;
+    esac
+    exit 1 ;;
+  version) if [ -s "$STUB_DIR/tsver" ]; then cat "$STUB_DIR/tsver"; else echo 1.104.2; fi ;;
+  update)
+    case "$*" in
+      *--dry-run*) exit "${STUB_TS_DRY:-0}" ;;
+      *--yes*)
+        umask > "$STUB_DIR/ts.umask"
+        [ "${STUB_TS_UPD_FAIL:-}" != 1 ] || { echo "update failed: download interrupted"; exit 1; }
+        for a in "$@"; do case "$a" in --version=*) printf '%s\n' "${a#--version=}" > "$STUB_DIR/tsver" ;; esac; done ;;
+      *) exit 1 ;;
+    esac ;;
+  # (1.3.8, the boot trap's One-tap) `set --accept-dns=false|true`: kept in STUB_DIR/ts.corpdns, which `debug prefs`
+  # says from then on; accept-dns off copies STUB_TS_RESOLV (a file) to the server's resolv.conf, as tailscaled puts its
+  # backup back. STUB_TS_SET_FAIL=1: refused.
+  set)
+    [ "${STUB_TS_SET_FAIL:-}" != 1 ] || { echo "error: tailscaled not running" >&2; exit 1; }
+    for a in "$@"; do
+      case "$a" in
+        --accept-dns=false) printf 'false' > "$STUB_DIR/ts.corpdns"
+          [ -z "${STUB_TS_RESOLV:-}" ] || cp "$STUB_TS_RESOLV" "${PINGALING_HELPER_SYS:?}/etc/resolv.conf" ;;
+        --accept-dns=true) printf 'true' > "$STUB_DIR/ts.corpdns" ;;
+      esac
+    done ;;
+  *) exit 1 ;;
+esac

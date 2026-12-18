@@ -1,0 +1,19 @@
+#!/bin/bash
+# Test stand-in for ethtool (1.3.8, server control): `-k <card>` says rx-udp-gro-forwarding as STUB_GRO has it (off;
+# "fixed": the card can't take it; "none": no such feature), until `-K` turns it on (STUB_DIR/gro.on) or off again;
+# STUB_GRO_FAIL=1: `-K` is refused.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/ethtool.argv"
+case "${1:-}" in
+  -k)
+    g=${STUB_GRO:-off}
+    [ ! -e "$STUB_DIR/gro.on" ] || g=on
+    case "$g" in
+      none) printf 'Features for %s:\nrx-checksumming: on\n' "$2" ;;
+      fixed) printf 'Features for %s:\nrx-udp-gro-forwarding: off [fixed]\nrx-gro-list: off\n' "$2" ;;
+      on) printf 'Features for %s:\nrx-udp-gro-forwarding: on\nrx-gro-list: off\n' "$2" ;;
+      *) printf 'Features for %s:\nrx-udp-gro-forwarding: off\nrx-gro-list: off\n' "$2" ;;
+    esac ;;
+  -K) [ "${STUB_GRO_FAIL:-}" != 1 ] || { echo "Cannot change rx-udp-gro-forwarding" >&2; exit 1; }
+      case " $* " in *" rx-udp-gro-forwarding off "*) rm -f "$STUB_DIR/gro.on" ;; *) : > "$STUB_DIR/gro.on" ;; esac ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,3 @@
+FEDORA-2024-0a1b2c3d4e Important/Sec. openssl-libs-1:3.2.2-9.fc40.x86_64
+FEDORA-2024-0a1b2c3d4e Important/Sec. openssl-libs-1:3.2.2-9.fc40.x86_64
+FEDORA-2024-5f6a7b8c9d Moderate/Sec.  curl-8.6.0-10.fc40.x86_64

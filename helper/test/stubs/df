@@ -1,0 +1,13 @@
+#!/bin/bash
+# Test stand-in for df -P <path>: one file system.
+#   STUB_DF_USE    % in use (41)
+#   STUB_DF_AVAIL  1K blocks free (23600000)
+# (1.3.9) Once the cleanup's stand-ins freed some (STUB_DIR/df.freed, KB a line), that much more is free, and the use
+# drops by as much of the 40000000.
+printf '%s\n' "$*" >> "${STUB_DIR:?}/df.argv"
+use=${STUB_DF_USE:-41} avail=${STUB_DF_AVAIL:-23600000}
+freed=$(awk '{ s += $1 } END { print s + 0 }' "$STUB_DIR/df.freed" 2>/dev/null) || freed=0
+if [ "${freed:-0}" -gt 0 ]; then avail=$((avail + freed)); use=$((use - freed * 100 / 40000000)); fi
+for a in "$@"; do last=$a; done
+printf 'Filesystem     1024-blocks      Used Available Capacity Mounted on\n'
+printf '/dev/vda1         40000000  16400000 %9s %7s%% %s\n' "$avail" "$use" "${last:-/}"

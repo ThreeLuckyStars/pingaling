@@ -1,0 +1,76 @@
+#!/bin/bash
+# Test stand-in for dpkg-query.
+#   -S <path>   STUB_TS_PKG=deb says the tailscale package owns it; for docker or dockerd (1.3.5), STUB_DK_PKG names
+#               the package that owns it (docker-ce, docker.io...; unset: none)
+#   -W -f <format> <packages...>   Docker's packages (1.3.5): STUB_DK_SET ("name=version" words) as installed at first,
+#               then as the apt-get stand-in leaves them (STUB_DIR/dk.pkgs); ${Version} alone prints the first one's
+#               version, any other format "name=version ii" a line ("iF" for one an install left half-configured,
+#               STUB_DIR/dk.half; "hi" for one STUB_DK_HELD names, comma-separated: held, apt-mark hold). Like the real
+#               one, any package named that isn't installed is said on stderr and makes it exit 1, after it lists the
+#               ones that are. STUB_NG_PKG alone: ${Version} prints STUB_NG_VER (none set: not installed).
+#               (1.3.9) caddy alone: STUB_CD_VER, then the apt-get stand-in's (STUB_DIR/px.caddy); nginx alone the same
+#               (STUB_NG_VER, STUB_DIR/px.nginx); ${db:Status-Abbrev} "hi " for one STUB_PX_HELD names; 'nginx-module-*'
+#               the modules STUB_NG_MODULES names (comma-separated); unattended-upgrades STUB_UU_VER.
+#   -S caddy    (1.3.9) STUB_CD_PKG=caddy: the caddy package owns it; divert: a build diverted in its place
+printf '%s\n' "$*" >> "${STUB_DIR:?}/dpkg-query.argv"
+case "$1" in
+  -S)
+    case "${2##*/}" in
+      docker | dockerd)
+        if [ -n "${STUB_DK_PKG:-}" ]; then echo "$STUB_DK_PKG: $2"; else echo "dpkg-query: no path found matching pattern $2" >&2; exit 1; fi
+        exit 0 ;;
+      caddy)
+        case "${STUB_CD_PKG:-}" in
+          caddy) echo "caddy: $2" ;;
+          divert) printf 'local diversion from: %s\nlocal diversion to: %s.default\ncaddy: %s\n' "$2" "$2" "$2" ;;
+          *) echo "dpkg-query: no path found matching pattern $2" >&2; exit 1 ;;
+        esac
+        exit 0 ;;
+      # nginx (2026-11-27): STUB_NG_PKG names the package that owns it (nginx, nginx-core...; unset: none).
+      nginx)
+        if [ -n "${STUB_NG_PKG:-}" ]; then echo "$STUB_NG_PKG: $2"; else echo "dpkg-query: no path found matching pattern $2" >&2; exit 1; fi
+        exit 0 ;;
+    esac
+    if [ "${STUB_TS_PKG:-}" = deb ]; then echo "tailscale: $2"; else echo "dpkg-query: no path found matching pattern $2" >&2; exit 1; fi ;;
+  -W)
+    f=$3; shift 3
+    # nginx's package (2026-11-27): STUB_NG_VER is its version (nginx.org's 1.28.0-1~noble, Ubuntu's 1.24.0-2ubuntu7.1...).
+    # Caddy's (1.3.9): STUB_CD_VER. Either, once the apt-get stand-in installed another: that one.
+    case "$*" in
+      caddy | nginx | "${STUB_NG_PKG:-nginx}")
+        p=$*
+        v=$(cat "$STUB_DIR/px.$p" 2>/dev/null) || v=''
+        if [ -z "$v" ]; then if [ "$p" = caddy ]; then v=${STUB_CD_VER:-}; else v=${STUB_NG_VER:-}; fi; fi
+        [ -n "$v" ] || { echo "dpkg-query: no packages found matching $p" >&2; exit 1; }
+        case "$f" in
+          '${Version}') printf '%s' "$v" ;;
+          '${db:Status-Abbrev}') case ",${STUB_PX_HELD:-}," in *",$p,"*) printf 'hi ' ;; *) printf 'ii ' ;; esac ;;
+          *) printf '%s=%s ii \n' "$p" "$v" ;;
+        esac
+        exit 0 ;;
+      'nginx-module-*')
+        for m in $(printf '%s' "${STUB_NG_MODULES:-}" | tr ',' ' '); do printf '%s ii \n' "$m"; done
+        exit 0 ;;
+      unattended-upgrades) printf '%s' "${STUB_UU_VER:-2.9.1+nmu4ubuntu1}"; exit 0 ;;
+      # fail2ban: STUB_F2B_VER once the apt-get stand-in installed it, or while its client is on PATH.
+      fail2ban) printf '%s' "${STUB_F2B_VER:-1.0.2-3ubuntu0.1}"; exit 0 ;;
+      # python3-systemd, for fail2ban's journal backend: installed with STUB_PYSD=1, or once the
+      # apt-get stand-in installed it (STUB_DIR/pysd.installed).
+      python3-systemd)
+        if [ "${STUB_PYSD:-}" = 1 ] || [ -e "$STUB_DIR/pysd.installed" ]; then printf 'install ok installed'; exit 0; fi
+        echo "dpkg-query: no packages found matching python3-systemd" >&2; exit 1 ;;
+    esac
+    db="$STUB_DIR/dk.pkgs"
+    [ -e "$db" ] || printf '%s\n' "${STUB_DK_SET:-}" | tr ',' '\n' | awk 'NF' > "$db"
+    missing=0
+    for p in "$@"; do
+      v=$(awk -F= -v p="$p" '$1 == p { print substr($0, length(p) + 2); exit }' "$db")
+      if [ -z "$v" ]; then echo "dpkg-query: no packages found matching $p" >&2; missing=1; continue; fi
+      if [ "$f" = '${Version}' ]; then printf '%s' "$v"; continue; fi
+      st=ii; if grep -qx "$p" "$STUB_DIR/dk.half" 2>/dev/null; then st=iF; fi
+      case ",${STUB_DK_HELD:-}," in *",$p,"*) st=hi ;; esac
+      printf '%s=%s %s \n' "$p" "$v" "$st"
+    done
+    [ "$missing" = 0 ] || exit 1 ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,36 @@
+name: The helper on my server
+description: The server helper misreads, fails or does something odd on your distro or setup.
+labels: [helper]
+body:
+  - type: input
+    id: distro
+    attributes:
+      label: Distro and version
+      placeholder: Debian 13, Ubuntu 26.04, Alpine 3.23, Arch ...
+    validations:
+      required: true
+  - type: input
+    id: helper
+    attributes:
+      label: Helper version
+      description: "`pingaling-helper version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How the VPN server is installed
+      options: [headscale package, headscale binary, headscale in Docker, WireGuard, "Tailscale or NetBird (a plain helper)", Other]
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong
+      description: What the app or the helper says, and what's true on the server.
+    validations:
+      required: true
+  - type: textarea
+    id: print
+    attributes:
+      label: "`sudo pingaling-helper --print`"
+      description: Builds the report and sends nothing. Cut out names, addresses and anything private first.
+      render: json

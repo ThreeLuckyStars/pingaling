@@ -1,0 +1,33 @@
+# Every pull request from outside the project carries the contribution grant, checked (CONTRIBUTING.md).
+# pull_request_target runs this repository's own copy of this file, never the pull request's. It checks nothing out
+# and runs no code from the pull request: it reads only the pull request's description, passed in as data.
+name: contribution grant
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  grant:
+    name: contribution grant checked
+    # The project's own members don't need it.
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: The grant's box is checked
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          grant="I wrote this contribution (or have the right to submit it), I license it under this project's license (AGPL-3.0), and I also grant Three Lucky Stars the right to use, change and distribute it under the MIT License."
+          if printf '%s\n' "${BODY:-}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+              | grep -qxF -e "- [x] $grant" -e "- [X] $grant"; then
+            echo "The contribution grant is checked."
+          else
+            echo "::error::Check the contribution grant's box in the pull request's description (see CONTRIBUTING.md), then save the description."
+            exit 1
+          fi

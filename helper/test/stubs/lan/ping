@@ -1,0 +1,12 @@
+#!/bin/bash
+# Test stand-in for ping (home-network gadgets, helper 1.3.19), on PATH only in its tests (test/run.sh LNP).
+#   STUB_LAN_UP  a file: "<address> <ms>" a line, the ones that answer a ping
+printf '%s\n' "$*" >> "${STUB_DIR:?}/ping.argv"
+for a; do :; done
+ms=$( [ -z "${STUB_LAN_UP:-}" ] || awk -v a="$a" '$1 == a { print $2; exit }' "$STUB_LAN_UP")
+if [ -n "$ms" ]; then
+  printf 'PING %s (%s) 56(84) bytes of data.\n64 bytes from %s: icmp_seq=1 ttl=64 time=%s ms\n\n1 packets transmitted, 1 received, 0%% packet loss\n' "$a" "$a" "$a" "$ms"
+  exit 0
+fi
+printf 'PING %s (%s) 56(84) bytes of data.\n\n1 packets transmitted, 0 received, 100%% packet loss\n' "$a" "$a"
+exit 1
