@@ -91,7 +91,9 @@ Watcher 1.3.47, server helper 1.3.25.
   and Caddy's certificate renewals.
 - An exit node on your server is checked on a clock, and the server keeps a short timeline of what happened to it.
 
-**Known issue**
+**Known issues**
 
 - On Linux, `pingaling-helper --print` saves its memory counter's starting point (`oom.json` in the helper's
   state folder) instead of changing nothing. It's never sent anywhere. The next helper fixes it.
+- Where the server's `awk` is GNU awk in a UTF-8 locale, a headscale config that starts with a byte-order mark
+  has its first setting missed. The next helper fixes it.

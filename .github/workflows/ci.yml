@@ -55,8 +55,13 @@ jobs:
   helper:
     name: helper (run.sh, digests)
     runs-on: ubuntu-latest
+    # A plain Ubuntu, like the Mac the suite is written on: the runner itself carries nginx and a running systemd,
+    # and the helper always looks in the system's own folders, so those would answer in place of the stand-ins.
+    container: ubuntu:24.04
     timeout-minutes: 60
     steps:
+      - name: What the suite needs
+        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends jq openssl perl python3 ca-certificates git
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
